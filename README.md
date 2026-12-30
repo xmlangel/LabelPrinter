@@ -16,6 +16,8 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. 맥과 Windows에
 
 **맥 (M1 이후)**: `LabelPrinter-<버전>-mac-arm64.dmg`를 열고 앱을 응용 프로그램 폴더로 옮깁니다. 처음에는 막히는데, 「시스템 설정 → 개인정보 보호 및 보안」에서 「그래도 열기」를 누르면 열립니다. Intel 맥은 지원하지 않습니다.
 
+소스에서 직접 빌드하는 방법은 [개발 안내](DEVELOPMENT.md)에 있습니다.
+
 ## 할 수 있는 것
 
 - 글자 사이에 QR, 바코드(CODE128), 이미지, 클립아트 넣기. 개수와 줄 수 제한 없음
@@ -155,36 +157,6 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. 맥과 Windows에
 L-Boxx와 i-Boxx용 2개는 [rebma-io/brother-label-templates](https://github.com/rebma-io/brother-label-templates)([CC0 1.0](assets/templates/rebma-io-LICENSE.txt))에서 가져왔고 나머지는 직접 만들었습니다.
 
 가지고 있는 `.lbx` 파일은 「파일 추가」로 넣습니다. P-touch 내장 클립아트나 테두리를 쓴 파일이라면 그 자리는 비어 보입니다. Brother 저작물이라 앱에 넣지 않았습니다. 50cm가 넘는 라벨은 미리보기만 되고 인쇄는 안 됩니다.
-
-## 직접 빌드하기
-
-```bash
-npm install
-npm start          # 실행
-npm test           # 테스트
-npm run dist:mac   # dist/LabelPrinter-<버전>-mac-arm64.dmg
-npm run dist:win   # dist/LabelPrinter-<버전>-win.zip
-```
-
-맥에서 Windows용을 빌드하려면 `koffi`와 같은 버전의 Windows 모듈이 필요합니다.
-
-```bash
-npm install --no-save --force @koromix/koffi-win32-x64@<koffi 버전>
-```
-
-설치 파일은 `npm run dist:win`을 돌린 다음 Windows에서 [Inno Setup](https://jrsoftware.org/isinfo.php) 7로 만듭니다.
-
-```bash
-ISCC /DAppVersion=<버전> installer\LabelPrinter.iss
-```
-
-Windows의 npm 11에서 실행 파일이 안 만들어지면 설치 스크립트가 막힌 것입니다. 아래 명령을 실행하고 다시 설치하세요.
-
-```bash
-npm install-scripts approve electron koffi electron-winstaller
-```
-
-템플릿과 클립아트 목록은 `tools/build-templates.py`와 `tools/build-clips.py`로 다시 만들 수 있습니다.
 
 ## 가져다 쓴 것
 
