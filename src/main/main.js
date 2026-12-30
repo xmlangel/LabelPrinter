@@ -48,10 +48,10 @@ function openWindow(page, options = {}) {
 }
 
 handle('status', () => printer.status())
-handle('print', (image, tapeMM, isPrecut) => {
+handle('print', (image, tapeMM, { isPrecut, copies } = {}) => {
   const tape = findTape(tapeMM)
   if (!tape || !(image?.black instanceof Uint8Array)) throw fail('badInput', '인쇄할 라벨이 올바르지 않습니다.')
-  return printer.print(image, tape, { isPrecut: isPrecut !== false })
+  return printer.print(image, tape, { isPrecut: isPrecut !== false, copies })
 })
 handle('library', () => library.list())
 handle('addTemplate', async () => {

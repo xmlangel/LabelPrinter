@@ -35,7 +35,8 @@ function makeLabel() {
 
 function redraw() {
   $('scaleOut').value = `${$('scale').value}%`; $('marginOut').value = `${$('margin').value}mm`
-  $('precutHint').textContent = $('precut').checked ? `앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 라벨 앞에 붙어 나옵니다.`
+const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
+  $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
   let error = ''
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
   $('label').hidden = !label
@@ -163,11 +164,8 @@ function updatePrint() {
 }
 
 $('print').onclick = async () => {
-  const copies = Math.round(Number($('copies').value)), job = label, mm = tape().mm, isPrecut = $('precut').checked
-  if (!(copies >= 1 && copies <= 20)) { message = '매수는 1～20장으로 넣으세요.'; return redraw() }
   isPrinting = true; message = ''; updatePrint()
-  let done = 0
-  try { for (; done < copies; done++) await api.print(job, mm, isPrecut) } catch (e) { message = done ? `${done}장 인쇄한 뒤 멈췄습니다. ${e.message}` : e.message }
+  try { await api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value) }) } catch (e) { message = e.message }
   isPrinting = false; redraw()
 }
 
@@ -179,7 +177,7 @@ $('tape').value = $('width').value = 18
 $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
 for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode) }
-for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut']) $(id).addEventListener('input', () => { message = ''; redraw() })
+for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies']) $(id).addEventListener('input', () => { message = ''; redraw() })
 $('image').onchange = async () => {
   message = ''
   try { image = $('image').files[0] ? await createImageBitmap($('image').files[0]) : null } catch { image = null; message = '열 수 없는 이미지입니다.' }

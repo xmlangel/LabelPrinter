@@ -4,7 +4,7 @@ const call = (name, ...args) => ipcRenderer.invoke(name, ...args).then(r => { if
 contextBridge.exposeInMainWorld('ggulbam', {
   platform: process.platform,
   status: () => call('status'),
-  print: (image, tapeMM, isPrecut) => call('print', image, tapeMM, isPrecut),
+  print: (image, tapeMM, options) => call('print', image, tapeMM, options),
   library: () => call('library'),
   addTemplate: () => call('addTemplate'),
   checked: result => ipcRenderer.send('checked', result)

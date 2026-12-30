@@ -46,9 +46,9 @@ test('점이 정해진 핀에 놓인다', () => {
   assert.deepEqual([rows[5], rows[38], rows.length, rows.at(-1)], [0x80, 0x01, 41, 0x1a]) // 8번 핀과 119번 핀
 })
 
-test('앞 여백 자르기는 절단 명령 한 바이트만 바꾼다', () => {
-  const on = rasterJob(label(), t18, 1), off = rasterJob(label(), t18, 1, { isPrecut: false })
-  assert.deepEqual([...on].flatMap((v, i) => v === off[i] ? [] : [[i, v, off[i]]]), [[20, 0x40, 0]])
+test('한 장을 뽑을 때 앞 여백 자르기를 끄면 앞은 자르지 않고 끝만 자른다', () => {
+  assert.deepEqual([...rasterJob(label(), t18, 1)].slice(17, 23), [0x1b, 0x69, 0x4d, 0x40, 0x4d, 2])
+  assert.deepEqual([...rasterJob(label(), t18, 1, { isPrecut: false })].slice(17, 27), [0x1b, 0x69, 0x4d, 0, 0x1b, 0x69, 0x4b, 8, 0x4d, 2])
 })
 
 test('인쇄 완료까지 기다린다', async () => {
@@ -82,4 +82,23 @@ test('동시에 불러도 한 번에 하나씩 연다', async () => {
   const p = new Printer(async () => { most = Math.max(most, ++open); const t = fake([reply()]); t.close = async () => { open-- }; return t }, { statusMs: 200 })
   await Promise.all([p.status(), p.status(), p.status()])
   assert.equal(most, 1)
+})
+
+const done = () => [reply({ type: 6, phase: 1 }), reply({ type: 1 }), reply({ type: 6 })]
+const parts = job => { const j = [...job]; return [j[15], j[20], j.at(-1)] } // 첫 장 여부, 앞 자르기, 인쇄 명령
+
+test('여러 장은 한 작업으로 이어서 보낸다', async () => {
+  for (const [isPrecut, first] of [[true, 0x40], [false, 0]]) {
+    const t = fake([reply(), ...done(), ...done(), ...done()])
+    await printer(t).print(label(), t18, { copies: 3, isPrecut })
+    assert.deepEqual(t.written.slice(1).map(parts), [[0, first, 0x0c], [1, 0x40, 0x0c], [1, 0x40, 0x1a]]) // 상태 요청은 처음 한 번뿐이다
+  }
+})
+
+test('수신 대기 알림이 없거나 오류가 나면 다음 장을 보내지 않는다', async () => {
+  const t = fake([reply(), reply({ type: 1 })])
+  await assert.rejects(printer(t).print(label(), t18, { copies: 2 }), code('unconfirmed')); assert.equal(t.written.length, 2)
+  const u = fake([reply(), ...done(), reply({ e1: 2, type: 2 })])
+  await assert.rejects(printer(u).print(label(), t18, { copies: 3 }), /3장 중 2번째에서 멈췄습니다.*테이프 끝/); assert.equal(u.written.length, 3)
+  for (const copies of [0, 1.5, 21, NaN]) await assert.rejects(printer(fake([])).print(label(), t18, { copies }), code('badInput'))
 })

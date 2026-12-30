@@ -3,6 +3,7 @@ import { rasterJob, STATUS_REQUEST } from './raster.js'
 import { KIND, parseStatus, STATUS_LENGTH } from './status.js'
 import { DPI, findTape, MAX_DOTS } from './tape.js'
 
+export const MAX_COPIES = 20
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 /**
@@ -16,8 +17,9 @@ export class Printer {
 
   status() { return this.#exclusive(t => this.#query(t)) }
 
-  /** 상태를 확인하고 한 장 인쇄한다. 실패해도 다시 보내지 않는다(중복 인쇄 방지). */
-  print(image, tape, options) {
+  /** 상태를 확인하고 copies 장을 이어서 인쇄한다. 이어서 인쇄하면 앞쪽 빈 테이프가 첫 장에만 나온다. 실패해도 다시 보내지 않는다(중복 인쇄 방지). */
+  print(image, tape, { isPrecut, copies = 1 } = {}) {
+    if (!Number.isInteger(copies) || copies < 1 || copies > MAX_COPIES) return Promise.reject(fail('badInput', `매수는 1～${MAX_COPIES}장으로 넣으세요.`))
     if (!image.black.some(Boolean)) return Promise.reject(fail('empty'))
     if (image.height !== tape.dots || image.black.length !== image.width * image.height) {
       return Promise.reject(fail('wrongHeight', `라벨 높이가 ${image.height}점입니다. 이 테이프는 ${tape.dots}점이어야 합니다.`))
@@ -28,8 +30,16 @@ export class Printer {
       if (st.hasError) throw fail('printer', `프린터 오류: ${st.errors.join(', ')}`)
       if (!findTape(st.tapeMM)) throw fail('unsupportedTape', st.tapeMM ? `${st.tapeMM}mm 테이프는 지원하지 않습니다.` : '테이프가 없습니다.')
       if (st.tapeMM !== tape.mm) throw fail('tapeMismatch', `${tape.name} 라벨인데 ${findTape(st.tapeMM).name} 테이프가 끼워져 있습니다.`)
-      try { await t.write(rasterJob(image, tape, st.mediaType, options)) } catch { throw fail('unconfirmed') } // 일부가 이미 전송됐을 수 있다
-      await this.#waitForPrint(t)
+      for (let page = 0; page < copies; page++) {
+        const isLast = page === copies - 1
+        try {
+          try { await t.write(rasterJob(image, tape, st.mediaType, { isPrecut, page, isLast })) } catch { throw fail('unconfirmed') } // 일부가 이미 전송됐을 수 있다
+          await this.#waitForPrint(t, isLast)
+        } catch (e) {
+          // 완료 응답은 실제로 다 찍히기 전에 오므로 몇 장이 나왔는지 단정하지 않는다
+          throw copies > 1 ? fail(e.code, `${copies}장 중 ${page + 1}번째에서 멈췄습니다. 나온 라벨 수를 확인하세요. ${e.message}`) : e
+        }
+      }
     })
   }
 
@@ -63,7 +73,7 @@ export class Printer {
     return st
   }
 
-  async #waitForPrint(t) {
+  async #waitForPrint(t, isLast) {
     const deadline = Date.now() + this.#printMs
     for (;;) {
       let st
@@ -71,10 +81,15 @@ export class Printer {
       if (!st) throw fail('unconfirmed')
       if (st.kind === KIND.error) throw fail('printer', `인쇄 중 오류: ${st.errors.join(', ') || '알 수 없는 오류'}`)
       if (st.kind !== KIND.completed) continue
-      // 다음 장을 바로 보낼 수 있게 수신 대기 알림까지 받는다. 오지 않아도 인쇄는 끝났다.
-      const settle = Date.now() + 2000
-      try { for (let s; (s = await this.#next(t, settle)) && !(s.kind === KIND.phase && s.isWaiting);); } catch {}
-      return
+      // 수신 대기 알림을 받아야 다음 장을 보낼 수 있다. 마지막 장은 알림이 오지 않아도 인쇄가 끝났다.
+      const settle = isLast ? Date.now() + 2000 : deadline
+      for (;;) {
+        let s
+        try { s = await this.#next(t, settle) } catch (e) { if (e.code === 'badReply') continue; if (isLast) return; throw fail('unconfirmed') }
+        if (s?.kind === KIND.error) throw fail('printer', `인쇄 중 오류: ${s.errors.join(', ') || '알 수 없는 오류'}`)
+        if (!s && !isLast) throw fail('unconfirmed')
+        if (!s || (s.kind === KIND.phase && s.isWaiting)) return
+      }
     }
   }
 
