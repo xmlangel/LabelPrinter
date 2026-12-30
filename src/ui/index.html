@@ -76,7 +76,8 @@
   <div class="ends"><button class="main">닫기</button></div></form></dialog>
 <dialog id="setBox" aria-labelledby="setTitle"><form method="dialog"><h2 id="setTitle">프린터 설정</h2><p class="hint">프린터에 저장되므로 다른 프로그램이나 다른 컴퓨터에서 쓸 때도 적용됩니다.</p>
   <label>자동 꺼짐 (어댑터를 꽂았을 때)<select id="autoOff" disabled></select></label>
-  <label class="check"><input id="autoOn" type="checkbox" disabled>전원을 꽂으면 자동으로 켜기</label>
+  <label class="check"><input id="autoOn" type="checkbox" disabled aria-describedby="autoOnHint">전원을 꽂으면 자동으로 켜기</label>
+  <p id="autoOnHint" class="hint">끄면 전원을 꽂은 뒤 프린터의 전원 버튼을 직접 눌러야 켜집니다. 설정을 다시 바꿔 저장할 때도 먼저 전원 버튼을 눌러 프린터를 켜세요.</p>
   <p id="setNote" role="status"></p>
   <div class="ends"><button type="button" id="setClose">닫기</button><button id="setOk" class="main" disabled>저장</button></div></form></dialog>
 <dialog id="askBox" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><div class="ends"><button value="">취소</button><button id="askOk" class="main" value="ok"></button></div></form></dialog>

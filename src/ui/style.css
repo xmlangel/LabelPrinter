@@ -188,6 +188,7 @@ dialog p { word-break: keep-all }
 
 /* 프린터 설정 */
 #printerSet { height: var(--small) }
+#setBox .check { margin-bottom: 4px }
 #setNote { min-height: 20px; color: var(--sub) }
 #setNote.bad { color: var(--bad) }
 
