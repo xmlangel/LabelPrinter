@@ -211,20 +211,29 @@ window.addEventListener('focus', async () => { // 폴더에 파일을 넣고 돌
 
 // 글자와 함께 넣는 클립아트
 
-const MAX_CLIPS = 400 // 한 번에 보여 줄 개수
+const CLIP_STEP = 200 // 아래로 내릴 때마다 더 보여 줄 개수
+let found = []
 
 async function loadClips() {
   clips = (await clipList()).map((c, i) => ({ ...c, clips: c.clips.map((x, n) => ({ ...x, key: `${i}-${n}` })) }))
-  $('clipCategory').replaceChildren(...clips.map((c, i) => option(i, clips.findIndex(x => x.title === c.title) === i ? c.title : `${c.title} 2`)))
+  $('clipCategory').replaceChildren(option('', '모두 보기'), ...clips.map((c, i) => option(i, clips.findIndex(x => x.title === c.title) === i ? c.title : `${c.title} 2`)))
   showClips()
 }
 
 function showClips() {
   const word = $('clipSearch').value.trim().toLowerCase(), group = clips[$('clipCategory').value]
   // 이름으로 찾을 때는 모든 분류를 본다. 번호만 있는 클립아트는 분류 이름으로 찾는다
-  const found = word ? clips.flatMap(c => c.title.toLowerCase().includes(word) ? c.clips : c.clips.filter(x => x.name.toLowerCase().includes(word))) : group?.clips ?? []
-  $('clipCount').textContent = !clips.length ? '클립아트가 없습니다. 템플릿 탭의 「파일 추가」로 템플릿 묶음(.zip)을 넣으세요.' : `클립아트 ${found.length}개${found.length > MAX_CLIPS ? ` 중 ${MAX_CLIPS}개를 보여 줍니다. 더 자세히 찾아 보세요.` : ''}`
-  $('clipGrid').replaceChildren(...found.slice(0, MAX_CLIPS).map(clip => {
+  found = word ? clips.flatMap(c => c.title.toLowerCase().includes(word) ? c.clips : c.clips.filter(x => x.name.toLowerCase().includes(word))) : (group ? [group] : clips).flatMap(c => c.clips)
+  $('clipCount').textContent = !clips.length ? '클립아트가 없습니다. 템플릿 탭의 「파일 추가」로 템플릿 묶음(.zip)을 넣으세요.' : `클립아트 ${found.length.toLocaleString()}개`
+  $('clipGrid').replaceChildren(); $('clipGrid').scrollTop = 0
+  moreClips()
+}
+
+/** 목록 끝에 가까워지면 다음 묶음을 붙인다. */
+function moreClips() {
+  const grid = $('clipGrid'), n = grid.children.length
+  if (n >= found.length || (n && !grid.clientHeight) || (n && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 600)) return
+  grid.append(...found.slice(n, n + CLIP_STEP).map(clip => {
     const b = document.createElement('button'), pic = document.createElement('span')
     b.title = clip.name; b.setAttribute('aria-label', `클립아트 ${clip.name}`); b.dataset.key = clip.key; b.setAttribute('aria-pressed', art?.key === clip.key)
     pic.className = 'pic'
@@ -233,6 +242,7 @@ function showClips() {
     b.append(pic); b.onclick = () => art?.key === clip.key ? setArt(null) : pickClip(clip)
     return b
   }))
+  moreClips() // 창이 커서 목록이 다 차지 않았으면 더 붙인다
 }
 
 let picking = 0
@@ -315,8 +325,10 @@ $('zoomIn').onclick = () => setZoom(shownZoom * STEP)
 $('lang').onchange = fillCategories
 $('clipCategory').onchange = () => { $('clipSearch').value = ''; showClips() }
 $('clipSearch').oninput = showClips
+$('clipGrid').onscroll = moreClips
 $('width').onchange = $('category').onchange = $('search').oninput = showItems
-new ResizeObserver(redraw).observe(document.querySelector('main'))
+new ResizeObserver(() => { redraw(); moreClips() }).observe(document.querySelector('main'))
+new ResizeObserver(moreClips).observe($('clipGrid'))
 setMode('template')
 setArt(null)
 loadLibrary().catch(e => { message = e.message; redraw() })
