@@ -2,7 +2,7 @@
 
 Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 코드로 동작하며, P-touch Editor가 없어도 쓸 수 있습니다.
 
-최종 갱신: 2026-12-31 03:28 KST
+최종 갱신: 2026-12-31 03:44 KST
 
 ![라벨 만들기 화면. 이미지와 글자, QR을 한 줄에 넣은 모습](docs/images/make.png)
 
@@ -36,6 +36,12 @@ Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 
 
 ![저장한 라벨 목록 화면](docs/images/saved.png)
 
+## Windows에 설치
+
+[릴리스](https://github.com/xmlangel/LabelPrinter/releases/latest)에서 `LabelPrinter-Setup-<버전>.exe`를 받아 실행합니다. 64비트 Windows용이며, 관리자 권한 없이 지금 쓰는 계정에만 설치됩니다. 새 버전은 그 위에 다시 설치하면 되고, 앱을 제거해도 저장한 라벨은 남습니다.
+
+설치 파일에 코드 서명이 없어 Windows가 「PC 보호」 창을 띄울 수 있습니다. 그때는 「추가 정보」를 누르고 「실행」을 고르면 됩니다.
+
 ## 실행과 빌드
 
 ```bash
@@ -50,6 +56,12 @@ npm run dist:win   # dist/LabelPrinter-<버전>-win.zip
 
 ```bash
 npm install --no-save --force @koromix/koffi-win32-x64@<koffi 버전>
+```
+
+설치 파일은 Windows에서 [Inno Setup](https://jrsoftware.org/isinfo.php) 7로 만듭니다. `dist/win-unpacked`가 있는 상태에서 아래 명령을 실행하면 `dist/LabelPrinter-Setup-<버전>.exe`가 나옵니다.
+
+```bash
+ISCC /DAppVersion=<버전> installer\LabelPrinter.iss
 ```
 
 실행 파일 이름은 영문으로 둡니다. 한글 이름으로 빌드한 맥 앱은 시작하자마자 종료됐습니다.
