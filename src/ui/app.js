@@ -130,9 +130,10 @@ function fillCategories() {
 
 function showItems() {
   const word = $('search').value.trim().toLowerCase(), width = $('width').value
-  const shown = items.filter(x => x.lang === $('lang').value && (!$('category').value || x.category === $('category').value) &&
-    (!width || String(tapeOf(x)?.mm) === width) && `${x.name} ${x.category}`.toLowerCase().includes(word))
-  $('count').textContent = items.length ? `템플릿 ${shown.length}개` : '템플릿이 없습니다.'
+  const found = items.filter(x => x.lang === $('lang').value && (!$('category').value || x.category === $('category').value) && `${x.name} ${x.category}`.toLowerCase().includes(word))
+  const own = width ? found.filter(x => String(tapeOf(x)?.mm) === width) : found
+  const isOther = !own.length && found.length > 0, shown = isOther ? found : own // 끼운 테이프 폭에 맞는 것이 없을 때 목록이 비면 템플릿이 사라진 것처럼 보인다
+  $('count').textContent = isOther ? `${findTape(Number(width)).name}용 템플릿이 없어 다른 폭의 템플릿 ${shown.length}개를 보여 줍니다. 고르면 테이프에 맞춰 크기를 바꿉니다.` : items.length ? `템플릿 ${shown.length}개` : '템플릿이 없습니다.'
   $('grid').replaceChildren(...shown.map(item => {
     const b = document.createElement('button'), pic = document.createElement('span'), name = document.createElement('span'), src = thumbnail(item)
     b.title = [item.name, item.category, ownWidth(item)].filter(Boolean).join(' · ')
@@ -140,7 +141,7 @@ function showItems() {
     b.dataset.id = item.id; pic.className = 'pic'; name.className = 'name'; name.textContent = item.name
     pic.append(src ? Object.assign(new Image(), { src, loading: 'lazy', alt: '' }) : myPicture(item))
     b.append(pic, name)
-    if (!width) b.append(Object.assign(document.createElement('span'), { className: 'own', textContent: ownWidth(item) }))
+    if (!width || isOther) b.append(Object.assign(document.createElement('span'), { className: 'own', textContent: ownWidth(item) }))
     b.onclick = () => choose(item)
     return b
   }))
