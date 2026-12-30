@@ -211,29 +211,74 @@ window.addEventListener('focus', async () => { // 폴더에 파일을 넣고 돌
 
 // 글자와 함께 넣는 클립아트
 
+// P-touch 에는 이름만 조금 다른 같은 분류가 여럿 있어 하나로 모은다
+const SAME = { 식음료: '식품/음료', 점성술: '점성학', 사무실: '오피스', '아기/어린이': '아기/아동', 가정: '홈', '일반 모양1': '모양', '일반 모양2': '모양', '표지판1(안내 표지판)': '표지판(안내)', '표지판2(기타 안내 표지판)': '표지판(안내)', '표지판3(금지)': '표지판(금지)', '표지판4(경고)': '표지판(경고·주의)', '표지판5(주의)': '표지판(경고·주의)', '서식 파일 부분 1': '서식 파일 부분', '서식 파일 부분 2': '서식 파일 부분' }
 const CLIP_STEP = 200 // 아래로 내릴 때마다 더 보여 줄 개수
-let found = []
+let found = [] // 분류 제목과 클립아트를 보이는 차례대로 담는다
 
 async function loadClips() {
-  clips = (await clipList()).map((c, i) => ({ ...c, clips: c.clips.map((x, n) => ({ ...x, key: `${i}-${n}` })) }))
-  $('clipCategory').replaceChildren(option('', '모두 보기'), ...clips.map((c, i) => option(i, clips.findIndex(x => x.title === c.title) === i ? c.title : `${c.title} 2`)))
+  const groups = new Map()
+  for (const [i, c] of (await clipList()).entries()) {
+    const name = c.title.replace(/^DP_/, ''), title = SAME[name] ?? name
+    groups.set(title, [...groups.get(title) ?? [], ...c.clips.map((x, k) => ({ ...x, key: `${i}-${k}` }))])
+  }
+  clips = [...groups].map(([title, clips]) => ({ title, clips })).sort((a, b) => a.title.localeCompare(b.title, 'ko'))
   showClips()
 }
 
 function showClips() {
-  const word = $('clipSearch').value.trim().toLowerCase(), group = clips[$('clipCategory').value]
-  // 이름으로 찾을 때는 모든 분류를 본다. 번호만 있는 클립아트는 분류 이름으로 찾는다
-  found = word ? clips.flatMap(c => c.title.toLowerCase().includes(word) ? c.clips : c.clips.filter(x => x.name.toLowerCase().includes(word))) : (group ? [group] : clips).flatMap(c => c.clips)
-  $('clipCount').textContent = !clips.length ? '클립아트가 없습니다. 템플릿 탭의 「파일 추가」로 템플릿 묶음(.zip)을 넣으세요.' : `클립아트 ${found.length.toLocaleString()}개`
+  const word = $('clipSearch').value.trim().toLowerCase()
+  // 번호만 있는 클립아트는 분류 이름으로 찾는다
+  const groups = word ? clips.map(c => c.title.toLowerCase().includes(word) ? c : { ...c, clips: c.clips.filter(x => x.name.toLowerCase().includes(word)) }).filter(c => c.clips.length) : clips
+  const total = groups.reduce((a, c) => a + c.clips.length, 0)
+  found = groups.flatMap(c => [{ heading: c.title, count: c.clips.length }, ...c.clips])
+  $('clipCount').textContent = !clips.length ? '클립아트가 없습니다. 템플릿 탭의 「파일 추가」로 템플릿 묶음(.zip)을 넣으세요.' : `클립아트 ${total.toLocaleString()}개`
+  $('clipIndex').replaceChildren(...groups.map(c => {
+    const b = Object.assign(document.createElement('button'), { textContent: c.title, title: `${c.title} ${c.clips.length}개` })
+    b.dataset.title = c.title; b.onclick = () => jumpTo(c.title)
+    return b
+  }))
   $('clipGrid').replaceChildren(); $('clipGrid').scrollTop = 0
+  moreClips(); showWhere()
+}
+
+/** 색인에서 고른 분류로 간다. 아직 불러오지 않았으면 그곳까지 불러온다. */
+function jumpTo(title) {
+  const grid = $('clipGrid'), at = found.findIndex(x => x.heading === title)
+  while (grid.children.length <= at) addClips()
+  grid.scrollTop = grid.children[at].offsetTop - grid.offsetTop
   moreClips()
+  showWhere(title)
+}
+
+/** 지금 보고 있는 분류를 목록 위와 색인에 나타낸다. */
+function showWhere(title) {
+  const grid = $('clipGrid'), heads = [...grid.querySelectorAll('h3')]
+  const head = heads.find(h => h.dataset.title === title) ?? heads.findLast(h => h.offsetTop - grid.offsetTop <= grid.scrollTop + 8) ?? heads[0]
+  $('clipNow').textContent = head?.textContent ?? ''
+  for (const b of $('clipIndex').children) {
+    const isNow = b.dataset.title === head?.dataset.title
+    if (isNow && b.getAttribute('aria-current') !== 'true') b.scrollIntoView({ block: 'nearest' })
+    b.setAttribute('aria-current', isNow)
+  }
 }
 
 /** 목록 끝에 가까워지면 다음 묶음을 붙인다. */
 function moreClips() {
   const grid = $('clipGrid'), n = grid.children.length
   if (n >= found.length || (n && !grid.clientHeight) || (n && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 600)) return
+  addClips()
+  moreClips() // 창이 커서 목록이 다 차지 않았으면 더 붙인다
+}
+
+function addClips() {
+  const grid = $('clipGrid'), n = grid.children.length
   grid.append(...found.slice(n, n + CLIP_STEP).map(clip => {
+    if (clip.heading) {
+      const h = Object.assign(document.createElement('h3'), { textContent: `${clip.heading} · ${clip.count}개` })
+      h.dataset.title = clip.heading
+      return h
+    }
     const b = document.createElement('button'), pic = document.createElement('span')
     b.title = clip.name; b.setAttribute('aria-label', `클립아트 ${clip.name}`); b.dataset.key = clip.key; b.setAttribute('aria-pressed', art?.key === clip.key)
     pic.className = 'pic'
@@ -242,7 +287,6 @@ function moreClips() {
     b.append(pic); b.onclick = () => art?.key === clip.key ? setArt(null) : pickClip(clip)
     return b
   }))
-  moreClips() // 창이 커서 목록이 다 차지 않았으면 더 붙인다
 }
 
 let picking = 0
@@ -260,7 +304,7 @@ function setArt(next) {
   $('artName').textContent = art ? art.name : '클립아트를 오른쪽 목록에서 고르면 글자와 함께 들어갑니다.'
   $('artPic').hidden = $('artOff').hidden = $('artSet').hidden = !art
   if (art) { $('artPic').width = art.image.width; $('artPic').height = art.image.height; $('artPic').getContext('2d').drawImage(art.image, 0, 0) }
-  for (const b of $('clipGrid').children) b.setAttribute('aria-pressed', b.dataset.key === art?.key)
+  for (const b of $('clipGrid').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.key === art?.key)
   redraw()
 }
 
@@ -323,9 +367,8 @@ $('fit').onclick = () => setZoom(null)
 $('zoomOut').onclick = () => setZoom(shownZoom / STEP)
 $('zoomIn').onclick = () => setZoom(shownZoom * STEP)
 $('lang').onchange = fillCategories
-$('clipCategory').onchange = () => { $('clipSearch').value = ''; showClips() }
 $('clipSearch').oninput = showClips
-$('clipGrid').onscroll = moreClips
+$('clipGrid').onscroll = () => { moreClips(); showWhere() }
 $('width').onchange = $('category').onchange = $('search').oninput = showItems
 new ResizeObserver(() => { redraw(); moreClips() }).observe(document.querySelector('main'))
 new ResizeObserver(moreClips).observe($('clipGrid'))

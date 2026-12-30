@@ -41,9 +41,9 @@
   <div id="view" role="group" aria-label="미리보기 크기"><button id="fit">페이지 맞춤</button><button id="zoomOut" aria-label="작게">−</button><output id="zoomNow"></output><button id="zoomIn" aria-label="크게">+</button></div>
   <p id="info"></p><p id="error" role="alert"></p>
   <div id="clips" class="gallery" data-for="text">
-    <div class="filters"><select id="clipCategory" aria-label="클립아트 분류"></select><input id="clipSearch" type="search" placeholder="클립아트 이름으로 찾기"><button id="artFile">내 그림 넣기</button><input id="artInput" type="file" accept="image/*" hidden></div>
-    <p id="clipCount" class="hint"></p>
-    <div id="clipGrid" class="grid"></div>
+    <div class="filters"><input id="clipSearch" type="search" placeholder="클립아트 이름이나 분류로 찾기"><button id="artFile">내 그림 넣기</button><input id="artInput" type="file" accept="image/*" hidden></div>
+    <p class="hint" id="clipHead"><strong id="clipNow"></strong><span id="clipCount"></span></p>
+    <div id="clipBody"><nav id="clipIndex" aria-label="클립아트 분류"></nav><div id="clipGrid" class="grid"></div></div>
   </div>
   <div id="gallery" class="gallery" data-for="template">
     <div id="filters" class="filters">
