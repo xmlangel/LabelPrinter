@@ -2,14 +2,14 @@
 
 Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 코드로 동작하며, P-touch Editor가 없어도 쓸 수 있습니다.
 
-최종 갱신: 2026-12-31 01:46 KST
+최종 갱신: 2026-12-31 02:48 KST
 
 ## 기능
 
 - 템플릿 라벨과 미리보기
-- 글자, QR, 바코드(CODE128), 이미지, 클립아트를 글자 사이나 옆에 여러 개 넣기
+- 글자, QR, 바코드(CODE128), 이미지, 클립아트를 글자 사이나 옆에 여러 개 넣기: 글자 줄 수에는 제한이 없습니다.
 - 만든 라벨을 이름을 붙여 저장하고 다시 열기(앱 데이터 폴더의 `saved/`)
-- 글자 사이나 옆에 클립아트와 내 그림을 여러 개 넣기: P-touch에 내장된 클립아트 4,387개를 분류 색인을 누르거나 이름으로 찾습니다. 글자 줄 수에는 제한이 없습니다.
+- 클립아트 찾기: P-touch Editor에서 가져온 클립아트를 분류 색인이나 이름으로 찾습니다.
 - 끼워진 테이프의 폭과 색 자동 인식
 - 여러 장 이어서 인쇄(20장까지): 앞쪽 빈 테이프가 첫 장에만 나옵니다.
 - 앞 여백 자르기 켬/끔: 끄면 빈 테이프 약 24mm가 라벨 앞에 붙어 나옵니다.
@@ -51,4 +51,6 @@ P-touch Editor가 설치된 맥에서 `npm run templates`를 실행하면 템플
 
 ## 라이선스
 
-GPL-3.0. 프린터 명령은 [ptouch-print](https://git.familie-radermacher.ch/linux/ptouch-print.git)를 참고했습니다.
+[GPL-3.0](LICENSE)입니다. 이 앱을 만들 때 참고한 [RolandWarburton/ptouch-print](https://github.com/RolandWarburton/ptouch-print)와 같은 라이선스이며, 프린터 명령은 [ptouch-print](https://git.familie-radermacher.ch/linux/ptouch-print.git)를 참고했습니다.
+
+Brother가 만들거나 보증하는 앱이 아닙니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
