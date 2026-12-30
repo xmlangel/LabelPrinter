@@ -31,7 +31,7 @@ npm install --no-save --force @koromix/koffi-win32-x64@<koffi 버전>
 
 ## 템플릿
 
-P-touch Editor가 설치된 맥에서 `npm run templates`를 실행하면 템플릿과 글꼴을 앱 데이터 폴더로 가져옵니다. 다른 컴퓨터에는 그 폴더의 `library`를 zip으로 묶어 옮기고, 앱의 「파일 추가」로 넣습니다. `.lbx` 파일도 하나씩 추가할 수 있습니다.
+P-touch Editor가 설치된 맥에서 `npm run templates`를 실행하면 템플릿과 글꼴을 앱 데이터 폴더로 가져옵니다. 다른 컴퓨터에는 그 폴더의 `library`를 zip으로 묶어 옮기고, 앱의 「파일 추가」로 넣습니다. `.lbx` 파일은 앱 데이터 폴더의 `lbx`에 넣거나 「파일 추가」로 고르면 「내 템플릿」에 나옵니다.
 
 템플릿과 글꼴의 저작권은 Brother와 각 권리자에게 있으므로 저장소와 배포 파일에 넣지 않습니다.
 

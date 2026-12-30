@@ -1,6 +1,6 @@
 import { paint, withSideMargin } from '../core/canvas.js'
 import { DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
-import { drawTemplate } from '../core/draw-template.js'
+import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { DPI, findTape, lengthMM, TAPES } from '../core/tape.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
@@ -90,10 +90,17 @@ function showItems() {
     b.title = [item.name, item.category, tapeOf(item)?.name].filter(Boolean).join(' · ')
     b.setAttribute('aria-pressed', selected?.item.id === item.id)
     b.dataset.id = item.id; pic.className = 'pic'; name.className = 'name'; name.textContent = item.name
-    pic.append(src ? Object.assign(new Image(), { src, loading: 'lazy', alt: '' }) : '내 템플릿')
+    pic.append(src ? Object.assign(new Image(), { src, loading: 'lazy', alt: '' }) : myPicture(item))
     b.append(pic, name); b.onclick = () => choose(item)
     return b
   }))
+}
+
+/** 내 템플릿은 저장된 그림이 없어 직접 그린다. */
+function myPicture(item) {
+  const c = document.createElement('canvas')
+  loadTemplate(item).then(({ doc, images }) => paint(c, drawWhole(doc, 180, { images }), '#ffffff', '#000000')).catch(() => c.replaceWith('미리보기 없음'))
+  return c
 }
 
 let choosing = 0
@@ -120,12 +127,21 @@ async function choose(item) {
   redraw()
 }
 
-async function loadLibrary() {
-  const r = await api.library()
+/** 내 템플릿 폴더가 바뀌었는지 볼 때도 쓴다. */
+async function loadItems() {
+  const r = await api.library(), ids = list => list.map(x => x.id).join()
+  if (r.failed.length) message = `읽을 수 없는 템플릿: ${r.failed.join(', ')}`
+  const isChanged = ids(r.items) !== ids(items)
   items = r.items
+  if (isChanged) fillFilters()
+  redraw()
+  return r
+}
+
+async function loadLibrary() {
+  const r = await loadItems()
   const families = registerFonts(r.fonts)
-  fillFilters() // 글꼴 목록은 처음에 몇 초 걸릴 수 있어 템플릿을 먼저 보여 준다
-  const system = await systemFonts()
+  const system = await systemFonts() // 처음에는 몇 초 걸릴 수 있어 템플릿을 먼저 보여 준다
   const was = $('font').value
   $('font').replaceChildren(option('', '기본 글꼴'), ...[...new Set([...system, ...families])].sort((a, b) => a.localeCompare(b, 'ko')).map(f => option(f, f)))
   $('font').value = was
@@ -141,9 +157,22 @@ $('add').onclick = async () => {
     const r = await api.addTemplate()
     if (!r) return
     await loadLibrary()
-    if (r.item) { $('lang').value = 'mine'; $('width').value = ''; $('search').value = ''; fillCategories(); await choose(r.item) }
+    if (!r.added.length) return
+    showMine()
+    await choose(items.find(x => x.lang === 'mine' && x.name === r.added.at(-1)))
   } catch (e) { message = e.message; redraw() }
 }
+
+function showMine() { $('lang').value = 'mine'; $('width').value = ''; $('search').value = ''; fillCategories() }
+
+$('folder').onclick = () => { showMineNext = true; api.openMyFolder().catch(e => { message = e.message; redraw() }) }
+let showMineNext = false
+window.addEventListener('focus', async () => { // 폴더에 파일을 넣고 돌아왔을 때
+  message = ''
+  await loadItems().catch(e => { message = e.message; redraw() })
+  if (showMineNext && items.some(x => x.lang === 'mine')) showMine()
+  showMineNext = false
+})
 
 // 프린터
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } from 'electron'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -12,7 +12,7 @@ const isCheck = process.argv.includes('--check-templates') && !app.isPackaged
 app.setPath('userData', path.join(app.getPath('appData'), 'ggulbam-label'))
 if (!isCheck && !app.requestSingleInstanceLock()) app.quit()
 
-const library = new Library(path.join(app.getPath('userData'), 'library'))
+const library = new Library(path.join(app.getPath('userData'), 'library'), path.join(app.getPath('userData'), 'lbx'))
 const printer = new Printer(async () => process.platform === 'win32'
   ? (await import('./usb-win.js')).openWindows()
   : (await import('./usb-mac.js')).openMac())
@@ -55,9 +55,10 @@ handle('print', (image, tapeMM, { isPrecut, copies } = {}) => {
 })
 handle('library', () => library.list())
 handle('addTemplate', async () => {
-  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'P-touch 템플릿, 템플릿 묶음', extensions: ['lbx', 'zip'] }] })
-  return r.canceled ? null : library.add(r.filePaths[0])
+  const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'P-touch 템플릿, 템플릿 묶음', extensions: ['lbx', 'zip'] }] })
+  return r.canceled ? null : library.add(r.filePaths)
 })
+handle('openMyFolder', async () => { await library.list(); await shell.openPath(library.myDir) })
 
 app.whenReady().then(async () => {
   protocol.handle('app', serve)

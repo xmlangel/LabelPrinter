@@ -1,30 +1,64 @@
 // 템플릿 묶음. 앱 데이터 폴더의 library/ 에 있고, 앱과 함께 배포하지 않는다.
 import { unzipSync } from 'fflate'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fail } from '../core/errors.js'
 
+const titleOf = file => path.parse(file).name.normalize('NFC') // 맥은 한글 자모를 나눠 저장하기도 한다
 const exists = p => fs.access(p).then(() => true, () => false)
 const readJSON = async (p, fallback) => { try { return JSON.parse(await fs.readFile(p, 'utf8')) } catch (e) { if (e.code === 'ENOENT') return fallback; throw e } }
 
 export class Library {
-  constructor(dir) { this.dir = dir }
+  #made = new Map()
+
+  /** myDir: 직접 추가하는 .lbx 를 두는 폴더. 넣거나 지우면 목록에 그대로 반영된다. */
+  constructor(dir, myDir) { this.dir = dir; this.myDir = myDir }
 
   async list() {
-    const [items, mine, fonts] = await Promise.all(['library.json', 'mine.json', 'fonts.json'].map(f => readJSON(path.join(this.dir, f), [])))
-    return { items: [...mine, ...items], fonts }
+    const [items, fonts, mine] = await Promise.all([readJSON(path.join(this.dir, 'library.json'), []), readJSON(path.join(this.dir, 'fonts.json'), []), this.#mine()])
+    return { items: [...mine.items, ...items], fonts, failed: mine.failed }
   }
 
-  /** .lbx 하나 또는 다른 컴퓨터에서 만든 템플릿 묶음(.zip)을 추가한다. */
-  async add(file) {
-    let files
-    try { files = unzipSync(await fs.readFile(file)) } catch { throw fail('badTemplate', `열 수 없는 파일입니다: ${path.basename(file)}`) }
-    return path.extname(file).toLowerCase() === '.zip' ? this.#addBundle(files) : this.#addOne(file, files)
+  /** .lbx 는 내 템플릿 폴더로 복사하고, 다른 컴퓨터에서 만든 템플릿 묶음(.zip)은 통째로 바꾼다. */
+  async add(paths) {
+    const isZip = f => path.extname(f).toLowerCase() === '.zip', added = []
+    for (const file of paths) {
+      if (isZip(file)) { await this.#addBundle(unpack(await fs.readFile(file), path.basename(file))); continue }
+      const data = await fs.readFile(file)
+      toItem(data, path.basename(file)) // 잘못된 파일은 복사하지 않는다
+      await fs.mkdir(this.myDir, { recursive: true })
+      const { name, ext } = path.parse(file)
+      let to = path.join(this.myDir, name + ext)
+      for (let n = 2; await exists(to) && !data.equals(await fs.readFile(to)); n++) to = path.join(this.myDir, `${name} ${n}${ext}`) // 이름이 같은 다른 파일을 덮지 않는다
+      if (path.resolve(file) !== path.resolve(to)) await fs.writeFile(to, data)
+      added.push(titleOf(to))
+    }
+    return { added }
+  }
+
+  async #mine() {
+    await fs.mkdir(this.myDir, { recursive: true })
+    const names = (await fs.readdir(this.myDir)).filter(n => /\.lbx$/i.test(n) && !n.startsWith('.')).sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'ko', { numeric: true }))
+    const items = [], failed = []
+    for (const name of names) {
+      try {
+        const file = path.join(this.myDir, name), { mtimeMs, size } = await fs.stat(file), key = `${name}:${mtimeMs}:${size}`
+        let item = this.#made.get(key)
+        if (!item || !await exists(path.join(this.dir, 'items', item.id, 'label.xml'))) {
+          const made = toItem(await fs.readFile(file), name), to = path.join(this.dir, 'items', made.item.id)
+          await fs.mkdir(to, { recursive: true })
+          for (const [n, data] of Object.entries(made.files)) await fs.writeFile(path.join(to, n), data)
+          this.#made.set(key, item = made.item)
+        }
+        items.push(item)
+      } catch { failed.push(name) } // 복사 중인 파일일 수 있어 다음에 다시 읽는다
+    }
+    return { items, failed }
   }
 
   async #addBundle(files) {
     if (!files['library/library.json']) throw fail('badTemplate', '템플릿 묶음 파일이 아닙니다.')
-    const count = JSON.parse(new TextDecoder().decode(files['library/library.json'])).length
     const temp = `${this.dir}.new`, old = `${this.dir}.old`
     await fs.rm(temp, { recursive: true, force: true })
     for (const [name, data] of Object.entries(files)) {
@@ -34,27 +68,22 @@ export class Library {
       await fs.mkdir(path.dirname(to), { recursive: true })
       await fs.writeFile(to, data)
     }
-    // 직접 추가한 템플릿은 새 묶음으로 옮긴다
-    const mine = await readJSON(path.join(this.dir, 'mine.json'), [])
-    for (const m of mine) await fs.cp(path.join(this.dir, 'items', m.id), path.join(temp, 'items', m.id), { recursive: true })
-    if (mine.length) await fs.writeFile(path.join(temp, 'mine.json'), JSON.stringify(mine))
     await fs.rm(old, { recursive: true, force: true })
     if (await exists(this.dir)) await fs.rename(this.dir, old)
     await fs.rename(temp, this.dir)
     await fs.rm(old, { recursive: true, force: true })
-    return { count }
   }
+}
 
-  async #addOne(file, files) {
-    const xml = files['label.xml'] && new TextDecoder().decode(files['label.xml'])
-    const paper = xml?.match(/<style:paper [^>]*>/)?.[0], pt = k => parseFloat(paper?.match(new RegExp(` ${k}="([\\d.]+)pt"`))?.[1])
-    if (!paper || !pt('width') || !pt('height')) throw fail('badTemplate', 'P-touch 라벨 템플릿이 아닙니다.')
-    const id = `my-${Date.now()}`, dir = path.join(this.dir, 'items', id)
-    await fs.mkdir(dir, { recursive: true })
-    for (const [name, data] of Object.entries(files)) if (name === 'label.xml' || /^Object\d+\.\w+$/.test(name)) await fs.writeFile(path.join(dir, name), data)
-    const item = { id, lang: 'mine', kind: 'Label', category: '', name: path.basename(file, path.extname(file)), width: pt('width'), length: pt('height'), art: 0 }
-    const list = path.join(this.dir, 'mine.json')
-    await fs.writeFile(list, JSON.stringify([item, ...await readJSON(list, [])]))
-    return { item }
-  }
+function unpack(data, name) {
+  try { return unzipSync(data) } catch { throw fail('badTemplate', `열 수 없는 파일입니다: ${name}`) }
+}
+
+function toItem(data, fileName) {
+  const all = unpack(data, fileName), xml = all['label.xml'] && new TextDecoder().decode(all['label.xml'])
+  const paper = xml?.match(/<style:paper [^>]*>/)?.[0], pt = k => parseFloat(paper?.match(new RegExp(` ${k}="([\\d.]+)pt"`))?.[1])
+  if (!paper || !pt('width') || !pt('height')) throw fail('badTemplate', `P-touch 라벨 템플릿이 아닙니다: ${fileName}`)
+  const id = 'my-' + createHash('sha256').update(fileName).update(data).digest('hex').slice(0, 16)
+  const files = Object.fromEntries(Object.entries(all).filter(([n]) => n === 'label.xml' || /^Object\d+\.\w+$/.test(n)))
+  return { files, item: { id, lang: 'mine', kind: 'Label', category: '', name: titleOf(fileName), width: pt('width'), length: pt('height'), art: 0 } }
 }

@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('ggulbam', {
   print: (image, tapeMM, options) => call('print', image, tapeMM, options),
   library: () => call('library'),
   addTemplate: () => call('addTemplate'),
+  openMyFolder: () => call('openMyFolder'),
   checked: result => ipcRenderer.send('checked', result)
 })
