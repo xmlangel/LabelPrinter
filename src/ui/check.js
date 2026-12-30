@@ -30,7 +30,7 @@ async function reference(item) {
 }
 
 const out = []
-for (const item of items.filter((x, i) => (x.lang === 'mine') === isMine && i % step === 0).filter((_, i) => i % of === part)) {
+for (const item of items.filter((x, i) => x.lang !== 'open' && (x.lang === 'mine') === isMine && i % step === 0).filter((_, i) => i % of === part)) {
   try {
     const { doc, images, missing } = await loadTemplate(item), ref = await reference(item)
     if (missing) throw new Error(`그림 ${missing}개가 없습니다`)

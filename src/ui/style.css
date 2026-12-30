@@ -105,8 +105,10 @@ header { display: flex; align-items: center; gap: 8px }
 .gallery { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px }
 .filters > select { flex: 1 1 96px; min-width: 0 }
+#lang { flex-basis: 128px }
 .filters > input { flex: 1.5 1 144px; min-width: 0 }
 .gallery .hint { margin-bottom: 8px }
+#tplCredit { margin: 8px 0 0 }
 .grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); grid-auto-rows: 112px; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--card); background: var(--panel) }
 .grid button { display: flex; flex-direction: column; min-width: 0; height: auto; padding: 8px; border-color: var(--line); background: var(--panel); box-shadow: none; font-weight: 400 }
 .grid button:hover { border-color: var(--accent); background: var(--hover) }

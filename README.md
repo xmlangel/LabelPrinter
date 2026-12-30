@@ -2,9 +2,11 @@
 
 Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 코드로 동작하며, P-touch Editor가 없어도 쓸 수 있습니다.
 
-최종 갱신: 2026-12-31 03:18 KST
+최종 갱신: 2026-12-31 03:27 KST
 
 ![라벨 만들기 화면. 이미지와 글자, QR을 한 줄에 넣은 모습](docs/images/make.png)
+
+![기본 템플릿 목록에서 어린이 이름표를 골라 이름을 바꾼 화면](docs/images/templates.png)
 
 ## 만든 이유
 
@@ -12,7 +14,7 @@ Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 
 
 ## 기능
 
-- 템플릿 라벨과 미리보기
+- 기본 템플릿 36개: 설치하면 바로 쓸 수 있고, 글자와 코드 내용을 바꿔 인쇄합니다. 직접 만든 `.lbx` 파일도 열 수 있습니다.
 - 글자, QR, 바코드(CODE128), 이미지, 클립아트를 글자 사이나 옆에 여러 개 넣기: 글자 줄 수에는 제한이 없습니다.
 - 만든 라벨을 이름을 붙여 저장하고 다시 열기(앱 데이터 폴더의 `saved/`)
 - 오픈소스 클립아트 3,937개: 설치하면 바로 쓸 수 있고, 분류 색인이나 한글·영문 이름으로 찾습니다. P-touch Editor에서 가져온 클립아트도 함께 나옵니다.
@@ -64,6 +66,8 @@ npm install-scripts approve electron koffi electron-winstaller
 프린터의 Editor Lite 버튼에 초록 불이 켜져 있으면 컴퓨터가 프린터를 저장 장치로 인식하므로 앱에서 인쇄할 수 없습니다. 불이 꺼질 때까지 버튼을 몇 초간 누르세요.
 
 ## 템플릿
+
+기본 템플릿은 이름표, 사무실, 주방, 전선, 창고, 안내, 생활, 분리수거로 나뉘어 있습니다. 34개는 이 프로젝트에서 직접 만들었고, 공구함용 2개는 [rebma-io/brother-label-templates](https://github.com/rebma-io/brother-label-templates)([CC0 1.0](assets/templates/rebma-io-LICENSE.txt))에서 가져왔습니다. 그림은 모두 아래의 기본 클립아트입니다. 테이프 폭이 달라도 폭에 맞춰 크기가 바뀝니다. 템플릿은 `python3 tools/build-templates.py`로 다시 만듭니다.
 
 P-touch Editor가 설치된 맥에서 `npm run templates`를 실행하면 템플릿, 글꼴, 클립아트, 테두리를 앱 데이터 폴더로 가져옵니다. 다른 컴퓨터에는 그 폴더의 `library`를 zip으로 묶어 옮기고, 앱의 「파일 추가」로 넣습니다. `.lbx` 파일은 앱 데이터 폴더의 `lbx`에 넣거나 「파일 추가」로 고르면 「내 템플릿」에 나옵니다.
 

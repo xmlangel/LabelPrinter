@@ -66,10 +66,17 @@ async function frameImage({ category, style }, w, h) {
   return ctx.canvas.transferToImageBitmap()
 }
 
+/** 흰 가장자리를 잘라 낸 뒤, 비율(폭/높이)이 ratio 인 네모 가운데에 놓는다. */
+async function centered(image, ratio) {
+  const i = await trimmed(image), h = Math.max(i.height, i.width / ratio), ctx = canvas(h * ratio, h)
+  ctx.drawImage(i, (ctx.canvas.width - i.width) / 2, (ctx.canvas.height - i.height) / 2)
+  return ctx.canvas.transferToImageBitmap()
+}
+
 /** 템플릿 안의 내장 그림. 모르는 종류면 null. */
 export async function builtIn(o) {
   const isSide = o.angle % 180 !== 0, [w, h] = isSide ? [o.h, o.w] : [o.w, o.h]
-  const image = o.clip ? await clipImage(o.clip) : o.frame ? await frameImage(o.frame, w, h) : null
+  const image = o.clip ? o.clip.font in OPEN_FONTS ? await centered(await clipImage(o.clip), w / h) : await clipImage(o.clip) : o.frame ? await frameImage(o.frame, w, h) : null
   if (!image || !o.angle) return image
   const ctx = isSide ? canvas(image.height, image.width) : canvas(image.width, image.height)
   ctx.translate(ctx.canvas.width / 2, ctx.canvas.height / 2); ctx.rotate((o.angle * Math.PI) / 180)

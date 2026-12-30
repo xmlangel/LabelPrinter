@@ -3,6 +3,7 @@ import { builtIn } from './art.js'
 import { fontsOf } from '../core/draw-template.js'
 import { parseLbx } from '../core/lbx.js'
 
+const OPEN = 'app://local/assets/templates/' // 기본 템플릿
 const at = p => 'app://local/library/' + p.split('/').map(encodeURIComponent).join('/')
 const loadedFonts = new Map()
 
@@ -21,14 +22,14 @@ export function registerFonts(fonts) {
 }
 
 export async function loadTemplate(item) {
-  const r = await fetch(at(`items/${item.id}/label.xml`))
+  const r = await fetch(item.lang === 'open' ? `${OPEN}${item.id}.xml` : at(`items/${item.id}/label.xml`))
   if (!r.ok) throw new Error('템플릿 파일이 없습니다. 템플릿 묶음을 다시 추가하세요.')
   const doc = parseLbx(await r.text()), images = {}
   let missing = 0
   await Promise.all([...new Map(doc.objects.filter(o => o.file).map(o => [o.file, o])).values()].map(async o => {
     try {
-      const g = await fetch(at(`items/${item.id}/${o.file}`))
-      const image = g.ok ? await createImageBitmap(await g.blob()) : await builtIn(o) // 가져온 템플릿은 그림이 있고, 직접 넣은 것은 내장 그림을 찾는다
+      const g = item.lang === 'open' ? null : await fetch(at(`items/${item.id}/${o.file}`))
+      const image = g?.ok ? await createImageBitmap(await g.blob()) : await builtIn(o) // 가져온 템플릿은 그림이 있고, 직접 넣은 것은 내장 그림을 찾는다
       if (image) images[o.file] = image; else missing++
     } catch { missing++ }
   }))
@@ -36,4 +37,4 @@ export async function loadTemplate(item) {
   return { doc, images, missing }
 }
 
-export const thumbnail = item => item.lang === 'mine' ? null : at(`items/${item.id}/ref.png`)
+export const thumbnail = item => ['open', 'mine'].includes(item.lang) ? null : at(`items/${item.id}/ref.png`)

@@ -1,4 +1,4 @@
-// 템플릿 묶음. 앱 데이터 폴더의 library/ 에 있고, 앱과 함께 배포하지 않는다.
+// 템플릿 목록. 기본 템플릿은 앱에 들어 있고(assets/templates), P-touch 의 템플릿 묶음은 앱 데이터 폴더의 library/ 에 두며 배포하지 않는다.
 import { unzipSync } from 'fflate'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -12,18 +12,19 @@ const readJSON = async (p, fallback) => { try { return JSON.parse(await fs.readF
 export class Library {
   #made = new Map()
 
-  /** myDir: 직접 추가하는 .lbx 를 두는 폴더. 넣거나 지우면 목록에 그대로 반영된다. */
-  constructor(dir, myDir) { this.dir = dir; this.myDir = myDir }
+  /** myDir: 직접 추가하는 .lbx 를 두는 폴더. 넣거나 지우면 목록에 그대로 반영된다. openDir: 기본 템플릿 폴더. */
+  constructor(dir, myDir, openDir) { this.dir = dir; this.myDir = myDir; this.openDir = openDir }
 
   async list() {
-    const [items, fonts, mine] = await Promise.all([readJSON(path.join(this.dir, 'library.json'), []), readJSON(path.join(this.dir, 'fonts.json'), []), this.#mine()])
-    return { items: [...mine.items, ...items], fonts, failed: mine.failed }
+    const [open, items, fonts, mine] = await Promise.all([this.openDir ? readJSON(path.join(this.openDir, 'templates.json'), []) : [], readJSON(path.join(this.dir, 'library.json'), []), readJSON(path.join(this.dir, 'fonts.json'), []), this.#mine()])
+    return { items: [...open, ...mine.items, ...items], fonts, failed: mine.failed }
   }
 
   /** 템플릿 파일의 위치. 원본 .lbx 가 없는 묶음이면 앱이 읽는 파일을 알려 준다. */
   async fileOf(id) {
     const x = (await this.list()).items.find(i => i.id === id)
     if (!x) throw fail('badTemplate', '템플릿 파일이 없습니다. 목록에서 다시 고르세요.')
+    if (x.lang === 'open') return '' // 앱 안에 묶여 있어 파일로 열 수 없다
     if (x.file) return path.join(this.myDir, x.file)
     const original = path.join(this.dir, 'originals', ...[x.lang, x.kind, x.category, x.name].filter(Boolean).map(s => s.replaceAll('/', '-'))) + '.lbx'
     return await exists(original) ? original : path.join(this.dir, 'items', x.id, 'label.xml')

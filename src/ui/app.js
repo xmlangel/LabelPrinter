@@ -8,7 +8,7 @@ import { packArt, unpackArt } from './keep.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
 const $ = id => document.getElementById(id), api = window.ggulbam
-const LANGS = { mine: '내 템플릿', en: '영어', de: '독일어', es: '스페인어', fr: '프랑스어', it: '이탈리아어', ja: '일본어', pt: '포르투갈어(브라질)', 'pt-PT': '포르투갈어', 'zh-Hans': '중국어' }
+const LANGS = { open: '기본 템플릿', mine: '내 템플릿', en: '영어', de: '독일어', es: '스페인어', fr: '프랑스어', it: '이탈리아어', ja: '일본어', pt: '포르투갈어(브라질)', 'pt-PT': '포르투갈어', 'zh-Hans': '중국어' }
 const LEAD_MM = 24 // 헤드와 칼 사이 거리. 앞을 자르지 않으면 라벨 앞에 붙는다.
 const STATUS_MS = 4000
 const FULL = 96 / DPI // 배율 100%
@@ -96,7 +96,7 @@ function setZoom(next) {
 // 템플릿
 
 function fillFilters() {
-  const lang = $('lang').value || 'en'
+  const lang = $('lang').value || 'open'
   const langs = Object.keys(LANGS).filter(l => items.some(x => x.lang === l))
   $('lang').replaceChildren(...langs.map(l => option(l, LANGS[l])))
   $('lang').value = langs.includes(lang) ? lang : langs[0] ?? ''
@@ -129,7 +129,7 @@ function showItems() {
   }))
 }
 
-/** 내 템플릿은 저장된 그림이 없어 직접 그린다. */
+/** 기본 템플릿과 내 템플릿은 저장된 그림이 없어 직접 그린다. */
 function myPicture(item) {
   const c = document.createElement('canvas')
   loadTemplate(item).then(({ doc, images }) => paint(c, drawWhole(doc, 180, { images }), '#ffffff', '#000000')).catch(() => c.replaceWith('미리보기 없음'))

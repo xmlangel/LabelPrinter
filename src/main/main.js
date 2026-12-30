@@ -15,7 +15,7 @@ app.setPath('userData', path.join(app.getPath('appData'), 'ggulbam-label')) // �
 if (!isCheck && !app.requestSingleInstanceLock()) app.exit()
 app.on('second-instance', showWindow) // 이미 켜져 있으면 그 창을 앞으로 가져온다
 
-const library = new Library(path.join(app.getPath('userData'), 'library'), path.join(app.getPath('userData'), 'lbx'))
+const library = new Library(path.join(app.getPath('userData'), 'library'), path.join(app.getPath('userData'), 'lbx'), path.join(root, 'assets/templates'))
 const saved = new Saved(path.join(app.getPath('userData'), 'saved'))
 const printer = new Printer(async () => process.platform === 'win32'
   ? (await import('./usb-win.js')).openWindows()
