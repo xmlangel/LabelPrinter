@@ -52,7 +52,9 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
   let error = ''
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
-  $('label').hidden = $('view').hidden = !label
+  $('label').hidden = !label; $('view').classList.toggle('off', !label)
+  $('empty').hidden = Boolean(label || error)
+  $('empty').textContent = mode === 'image' ? '왼쪽에서 이미지 파일을 고르세요.' : items.length ? '아래에서 템플릿을 고르세요.' : ''
   if (label) {
     const t = tape(), isLoaded = status?.tapeMM === t.mm
     const paper = isLoaded && status.paper?.hex || '#ffffff', ink = isLoaded && status.ink?.hex || '#111111'
@@ -139,7 +141,6 @@ async function choose(item) {
   $('tplSide').min = loaded.doc.objects.some(o => o.type === 'barcode') ? 3 : 0 // 바코드는 좌우가 비어 있어야 읽힌다
   $('fields').replaceChildren(...loaded.doc.fields.map((f, i) => {
     const l = document.createElement('label'), box = document.createElement(f.isBarcode ? 'input' : 'textarea')
-    if (!f.isBarcode) box.rows = Math.min(4, f.value.split('\n').length)
     box.value = f.value
     box.oninput = () => { values = { ...values, [f.id]: box.value }; redraw() }
     l.append(f.isBarcode ? '바코드 내용' : `글자 ${i + 1}`, box)
@@ -256,6 +257,7 @@ function jumpTo(title) {
 /** 지금 보고 있는 분류를 목록 위와 색인에 나타낸다. */
 function showWhere(title) {
   const grid = $('clipGrid'), heads = [...grid.querySelectorAll('h3')]
+  if (!grid.clientHeight) return // 다른 탭에 있으면 위치를 잴 수 없다
   const head = heads.find(h => h.dataset.title === title) ?? heads.findLast(h => h.offsetTop - grid.offsetTop <= grid.scrollTop + 8) ?? heads[0]
   $('clipNow').textContent = head?.textContent ?? ''
   for (const b of $('clipIndex').children) {
@@ -387,15 +389,16 @@ async function poll() {
 
 function showStatus() {
   const t = status && findTape(status.tapeMM), isBad = Boolean(status?.hasError)
-  $('dot').className = isBad || !status ? 'bad' : 'ok'
+  $('dot').className = isBad || !status ? 'bad' : status.tapeMM === tape().mm ? 'ok' : 'warn'
   $('status').textContent = !status ? statusError : isBad ? `프린터 오류: ${status.errors.join(', ')}`
     : t ? `PT-P700 연결됨 · ${t.name} ${status.paper?.name ?? '알 수 없는 색'} 테이프 · ${status.ink?.name ?? '알 수 없는 색'} 글자` : 'PT-P700 연결됨 · 테이프 없음'
 }
 
 function updatePrint() {
+  if (status || statusError) showStatus()
   const isOther = status && status.tapeMM !== tape().mm
   $('print').disabled = isPrinting || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
-  $('print').textContent = isPrinting ? '인쇄 중' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : '인쇄'
+  $('print').textContent = isPrinting ? '인쇄 중' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : isOther ? '테이프를 끼우세요' : '인쇄'
 }
 
 $('print').onclick = async () => {
@@ -426,7 +429,7 @@ $('clipSearch').oninput = showClips
 $('clipGrid').onscroll = () => { moreClips(); showWhere() }
 $('width').onchange = $('category').onchange = $('search').oninput = showItems
 new ResizeObserver(() => { redraw(); moreClips() }).observe(document.querySelector('main'))
-new ResizeObserver(moreClips).observe($('clipGrid'))
+new ResizeObserver(() => { moreClips(); showWhere() }).observe($('clipGrid'))
 setMode('template')
 setArts([])
 loadLibrary().catch(e => { message = e.message; redraw() })

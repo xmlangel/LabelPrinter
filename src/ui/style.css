@@ -1,81 +1,110 @@
-:root { --bg: #eceff1; --panel: #fff; --line: #d3dade; --text: #1d2529; --sub: #5d6a71; --accent: #12615a; --bad: #b3261e; color-scheme: light }
+/* 크기 단계. 컨트롤 높이 28·36·40, 모서리 5(컨트롤)·8(카드), 간격 4·8·12·16, 글자 12·14·16 */
+:root {
+  --bg: #eceff1; --panel: #fff; --line: #d3dade; --field: #87939a; --text: #1d2529; --sub: #5d6a71; --accent: #12615a; --accent-dark: #0e4f49;
+  --hover: #f1f5f6; --press: #e4eaec; --off: #dde3e6; --off-text: #4a565c; --ok: #2e9e5b; --warn: #b26a00; --bad: #b3261e;
+  --small: 28px; --base: 36px; --main: 40px; --round: 5px; --card: 8px; color-scheme: light
+}
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-body { margin: 0; height: 100vh; display: grid; grid-template-columns: 320px 1fr; font: 14px/1.45 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg) }
-aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line) }
-nav { display: flex; padding: 10px 10px 0; border-bottom: 1px solid var(--line) }
-nav button { flex: 1; padding: 8px 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--sub); white-space: nowrap }
-nav button[aria-selected=true] { color: var(--accent); border-color: var(--accent); font-weight: 600 }
-#form { flex: 1; overflow: auto; padding: 14px }
-h2 { margin: 0 0 10px; font-size: 15px }
-label { display: block; margin-bottom: 12px; color: var(--sub) }
-label output { float: right; color: var(--text) }
-.check { display: flex; align-items: center; gap: 7px; color: var(--text) }
-button, input, select, textarea { font: inherit; color: inherit }
-input:not([type=checkbox], [type=range]), select, textarea { width: 100%; margin-top: 4px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--text) }
-input[type=range] { width: 100%; accent-color: var(--accent) }
-input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent) }
-textarea { resize: vertical }
+body { margin: 0; height: 100vh; display: grid; grid-template-columns: 320px 1fr; font: 14px/20px system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg) }
+h2, h3, p, ol { margin: 0; padding: 0 }
+h2 { margin-bottom: 12px; font-size: 16px; line-height: 24px; font-weight: 600 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-#output { display: grid; grid-template-columns: 1fr 90px; gap: 0 10px; padding: 14px; border-top: 1px solid var(--line) }
-.wide { grid-column: 1 / -1 }
-#output .check { margin-bottom: 2px }
+
+/* 컨트롤 */
+button, input, select, textarea { margin: 0; font: inherit; color: inherit }
+button { flex: none; height: var(--base); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); white-space: nowrap; transition: background-color .1s }
+button:hover { background: var(--hover) }
+button:active { background: var(--press) }
+button:disabled { background: none; color: #8b979c }
+input:not([type=checkbox], [type=range]), select, textarea, #text { display: block; width: 100%; height: var(--base); padding: 0 8px; border: 1px solid var(--field); border-radius: var(--round); background: var(--panel); color: var(--text) }
+textarea, #text { height: auto; min-height: var(--base); padding: 7px 8px; resize: vertical }
+select { appearance: none; padding-right: 26px; text-overflow: ellipsis; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%231d2529' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center }
+input[type=file] { padding: 3px }
+input[type=file]::file-selector-button { height: var(--small); margin-right: 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--hover); font: inherit; color: inherit }
+input[type=range] { display: block; width: 100%; height: 20px; accent-color: var(--accent) }
+input[type=checkbox] { flex: none; width: 16px; height: 16px; accent-color: var(--accent) }
+label { display: block; margin-bottom: 12px; color: var(--sub) }
+label > input:not([type=checkbox], [type=range]), label > select, label > textarea { margin-top: 4px }
+label output { float: right; color: var(--text) }
+.check { display: flex; align-items: center; gap: 8px; color: var(--text) }
+.cap { color: var(--sub) }
+.hint { margin-bottom: 12px; color: var(--sub); font-size: 12px; line-height: 18px }
+
+/* 왼쪽: 내용과 인쇄 설정 */
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line) }
+#modes { flex: none; display: flex; padding: 8px 8px 0; border-bottom: 1px solid var(--line) }
+#modes button { flex: 1; height: 40px; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--sub) }
+#modes button:hover { color: var(--text) }
+#modes button[aria-selected=true] { color: var(--accent); border-color: var(--accent); font-weight: 600 }
+#form { flex: 1; overflow: auto; padding: 16px }
+#fields textarea { field-sizing: content; max-height: 116px } /* 긴 글이 접혀도 잘리지 않게 내용만큼 늘어난다 */
 #tplMargin { padding-top: 12px; border-top: 1px solid var(--line) }
-.hint { margin: 0 0 12px; color: var(--sub); font-size: 12px }
-#print { padding: 10px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600 }
-#print:disabled { background: #a9b5b9 }
-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 18px }
+#text { min-height: 96px; max-height: 220px; overflow: auto; margin: 4px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text }
+#text img { height: 20px; margin: 0 2px; vertical-align: middle }
+#artBox { margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--card) }
+#artHint { color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all }
+#artList { list-style: none }
+#artList:not(:empty) { margin-top: 8px }
+#artList li { display: flex; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--line) }
+#artList canvas { flex: none; width: 28px; height: 28px; object-fit: contain }
+#artList span { flex: 1; min-width: 0; margin: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub) }
+#artList select { flex: none; width: 80px; height: var(--small) }
+#artList button { width: var(--small); height: var(--small); padding: 0 }
+#artOff { height: var(--small) }
+#artSet { margin-top: 12px }
+#output { display: grid; grid-template-columns: 1fr 88px; gap: 0 8px; padding: 16px; border-top: 1px solid var(--line) }
+.wide { grid-column: 1 / -1 }
+#output .check { margin-bottom: 4px }
+#print { height: var(--main); border: 0; background: var(--accent); color: #fff; font-weight: 600 }
+#print:hover { background: var(--accent-dark) }
+#print:disabled { background: var(--off); color: var(--off-text) }
+
+/* 오른쪽: 미리보기와 목록 */
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 16px }
 header { display: flex; align-items: center; gap: 8px }
-#dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa6ab }
-#dot.ok { background: #2e9e5b } #dot.bad { background: var(--bad) }
-#stage { flex: none; min-height: 170px; max-height: 240px; margin-top: 12px; overflow: auto; display: flex; align-items: center }
+#dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--field) }
+#dot.ok { background: var(--ok) } #dot.warn { background: var(--warn) } #dot.bad { background: var(--bad) }
+#stage { flex: none; min-height: 172px; max-height: 240px; margin-top: 12px; overflow: auto; display: flex; align-items: center }
 main.solo #stage { flex: 1; max-height: none }
-#label { flex: none; margin: auto; border: 1px solid #b9c3c8 }
+#label { flex: none; margin: auto; border: 1px solid var(--field) }
 #canvas { display: block }
-#view { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px }
-#view button { min-width: 32px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
+#empty { margin: auto; color: var(--sub) }
+#view { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px }
+#view.off { visibility: hidden } /* 자리를 남겨 아래 목록이 밀리지 않게 한다 */
+#view button { min-width: var(--small); height: var(--small); padding: 0 8px }
 #view button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600 }
-#view button:disabled { color: #a9b5b9 }
-#zoomNow { min-width: 46px; text-align: center; color: var(--sub) }
-#info { margin: 8px 0 0; color: var(--sub); text-align: center }
-#error { margin: 4px 0 0; color: var(--bad); text-align: center }
-#info:empty, #error:empty { display: none }
+#zoomNow { min-width: 48px; text-align: center; color: var(--sub) }
+#info, #error { min-height: 20px; margin-top: 8px; color: var(--sub); text-align: center }
+#error { min-height: 0; margin-top: 4px; color: var(--bad) }
+#error:empty { display: none }
 .gallery { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
 .filters { display: flex; gap: 8px; margin-bottom: 8px }
-.filters > * { margin: 0; flex: 1; min-width: 0 }
-.filters button { flex: none; padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
-#place { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line) }
-#path { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; font-size: 12px; color: var(--sub) }
-#place button { flex: none; min-width: 84px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
-.grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 112px; gap: 8px; padding: 2px }
-.grid button { display: flex; flex-direction: column; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff }
+.filters { flex-wrap: wrap }
+.filters > select { flex: 1 1 96px; min-width: 0 }
+.filters > input { flex: 1.5 1 144px; min-width: 0 }
+.gallery .hint { margin-bottom: 8px }
+.grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); grid-auto-rows: 112px; gap: 8px; margin: 0 -2px; padding: 2px } /* 2px 는 선택 테두리 자리 */
+.grid button { display: flex; flex-direction: column; min-width: 0; height: auto; padding: 8px; border-radius: var(--card) }
 .grid button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
 .grid .pic { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; color: var(--sub) }
-.grid img, .grid canvas { max-width: 100%; max-height: 100%; outline: 1px solid #e3e8ea }
-.grid .name { width: 100%; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px }
-#clipGrid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-auto-rows: auto; align-content: start }
-#clipGrid button { height: 84px; padding: 5px }
-#clipGrid h3 { grid-column: 1 / -1; margin: 10px 0 0; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 13px }
-#clipGrid h3:first-child { margin-top: 0 }
+.grid img, .grid canvas { max-width: 100%; max-height: 100%; outline: 1px solid var(--off) }
+.grid .name { width: 100%; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px }
+#place { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line) }
+#path { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; font-size: 12px; line-height: 18px; color: var(--sub) }
+#copyPath { min-width: 100px } /* 「복사했습니다」로 바뀌어도 폭이 그대로다 */
+
+/* 클립아트 */
 #clipHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
-#clipNow { color: var(--accent); font-size: 14px }
+#clipNow { color: var(--accent); font-size: 14px; font-weight: 600 }
+#clipBody { flex: 1; min-height: 0; display: flex; gap: 12px }
+#clipIndex { flex: none; width: 148px; overflow: auto }
+#clipIndex button { display: block; width: 100%; height: var(--small); padding: 0 8px; border: 0; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 12px }
+#clipIndex button:hover { background: var(--press) }
+#clipIndex button[aria-current=true] { background: var(--accent); color: #fff; font-weight: 600 }
+#clipGrid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-auto-rows: auto; align-content: start; margin-left: 0 }
+#clipGrid button { height: 84px; padding: 4px }
+#clipGrid h3 { grid-column: 1 / -1; margin-top: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600 }
+#clipGrid h3:first-child { margin-top: 0 }
 #clipGrid .pic { font-size: 40px; line-height: 1; color: var(--text) }
 #clipGrid img { outline: 0; height: 100% }
-#artBox { margin-bottom: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 6px }
-#artHint { margin: 0; color: var(--sub); font-size: 12px }
-#artList { margin: 0; padding: 0; list-style: none }
-#artList li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line) }
-#artList canvas { flex: none; width: 32px; height: 32px; object-fit: contain }
-#artList span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub) }
-#artList select { flex: none; width: 76px; margin: 0; padding: 4px }
-#artList button, #artOff { flex: none; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
-#artList button:disabled { color: #a9b5b9 }
-#artSet { margin-top: 10px }
-#clipBody { flex: 1; min-height: 0; display: flex; gap: 12px }
-#clipIndex { flex: none; width: 150px; display: block; overflow: auto; padding: 0; border: 0 }
-#clipIndex button { display: block; width: 100%; padding: 4px 8px; border: 0; border-radius: 4px; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 12px }
-#clipIndex button[aria-current=true] { background: var(--accent); color: #fff; font-weight: 600 }
-#clipHead { margin-bottom: 6px }
-#text { min-height: 92px; max-height: 220px; overflow: auto; margin: 4px 0 12px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; user-select: text }
-#text img { height: 1.5em; margin: 0 2px; vertical-align: middle }
-.cap { color: var(--sub) }
