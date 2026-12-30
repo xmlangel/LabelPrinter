@@ -26,7 +26,7 @@ async function setup(t, more = {}) {
     }).on('error', no).end(body)
   })
   const cookie = async () => (await ask(`/?code=${web.state().code}`)).headers['set-cookie'][0].split(';')[0]
-  return { web, ask, cookie, prints, left, make: () => { const w = make(); all.push(w); return w } }
+  return { web, ask, cookie, prints, left, actions, make: () => { const w = make(); all.push(w); return w } }
 }
 
 test('접속 번호가 없으면 화면도 기능도 주지 않는다', async t => {
@@ -67,6 +67,20 @@ test('같은 인쇄 요청이 두 번 와도 한 번만 인쇄한다', async t =
   assert.deepEqual(prints, [[{ width: 2, height: 1, black: new Uint8Array([1, 0]) }, 18, { isPrecut: false, copies: 3, title: '' }]])
   await ask(to.replace('job=a', 'job=b'), one)
   assert.equal(prints.length, 2)
+})
+
+test('인쇄는 접수만 하고 바로 답하며, 결과는 따로 묻는다', async t => {
+  const { ask, cookie, actions } = await setup(t), headers = { cookie: await cookie() }, ends = []
+  actions.print = () => new Promise((done, stop) => ends.push({ done, stop }))
+  const post = to => ask(to, { method: 'POST', headers, body: Buffer.from([1, 0]) }).then(r => JSON.parse(r.text))
+  for (const job of 'ab') assert.deepEqual(await post(`/api/print?job=${job}&width=2&height=1&tape=18`), { value: null })
+  assert.deepEqual(await post('/api/printed?job=a'), { value: false })
+  ends[0].done(); ends[1].stop(Object.assign(new Error('테이프 없음'), { name: 'LabelError', code: 'printer' }))
+  assert.deepEqual(await post('/api/printed?job=a'), { value: true })
+  assert.deepEqual(await post('/api/printed?job=b'), { error: { code: 'printer', message: '테이프 없음' } })
+  assert.equal((await post('/api/printed?job=c')).error.code, 'unconfirmed')
+  const other = await ask('/api/printed?job=a', { method: 'POST', headers: { cookie: await cookie() } })
+  assert.equal(JSON.parse(other.text).error.code, 'unconfirmed') // 다른 기기의 인쇄 결과는 알려 주지 않는다
 })
 
 test('번호를 여러 번 틀리면 맞는 번호도 잠시 받지 않는다', async t => {

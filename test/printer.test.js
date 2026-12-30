@@ -102,3 +102,33 @@ test('수신 대기 알림이 없거나 오류가 나면 다음 장을 보내지
   await assert.rejects(printer(u).print(label(), t18, { copies: 3 }), /3장 중 2번째에서 멈췄습니다.*테이프 끝/); assert.equal(u.written.length, 3)
   for (const copies of [0, 1.5, 21, NaN]) await assert.rejects(printer(fake([])).print(label(), t18, { copies }), code('badInput'))
 })
+
+/** 설정을 기억하는 프린터. isDeaf 이면 써도 바뀌지 않는다. */
+const settable = (values, { isDeaf = false } = {}) => {
+  const out = [], f = fake(out), is = (b, ...head) => head.every((x, i) => b[i] === x)
+  const write = f.write
+  f.write = async b => {
+    await write(b)
+    if (b.length === 105) out.push(reply())
+    if (!is(b, 0x1b, 0x69, 0x55)) return
+    const key = b[3]
+    if (b[4] === 1) { const r = reply(); r[18] = 0xf0; r[30] = values[key]; r[31] = 1; out.push(r) } else if (!isDeaf) values[key] = b.at(-1)
+  }
+  return f
+}
+
+test('전원 설정을 읽고, 저장한 뒤 다시 읽어 확인한다', async () => {
+  const values = { 0x41: 6, 0x70: 1 }, t = settable(values)
+  assert.deepEqual(await printer(t).settings(), { autoOff: 6, autoOn: true })
+  assert.deepEqual(await printer(t).setSettings({ autoOff: 0, autoOn: false }), { autoOff: 0, autoOn: false })
+  assert.deepEqual(values, { 0x41: 0, 0x70: 0 })
+  assert.deepEqual(t.written.map(b => [...b]).filter(b => b[2] === 0x55 && b[4] === 0), [[0x1b, 0x69, 0x55, 0x41, 0, 0, 0], [0x1b, 0x69, 0x55, 0x70, 0, 0]])
+  await assert.rejects(printer(settable({ 0x41: 6, 0x70: 1 }, { isDeaf: true })).setSettings({ autoOff: 3, autoOn: true }), code('notSaved'))
+})
+
+test('뜻을 확인하지 못한 설정 값은 보내지 않는다', async () => {
+  const t = settable({ 0x41: 6, 0x70: 1 })
+  for (const bad of [{ autoOff: 7, autoOn: true }, { autoOff: 12, autoOn: true }, { autoOff: 1 }, undefined]) await assert.rejects(printer(t).setSettings(bad), code('badInput'))
+  assert.equal(t.written.length, 0)
+  await assert.rejects(printer(fake([reply()])).settings(), code('noSettings'))
+})

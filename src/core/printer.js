@@ -1,5 +1,6 @@
 import { fail } from './errors.js'
 import { rasterJob, STATUS_REQUEST } from './raster.js'
+import { BEGIN, checkSettings, GET, SET, STORE, valueOf } from './settings.js'
 import { KIND, parseStatus, STATUS_LENGTH } from './status.js'
 import { DPI, findTape, MAX_DOTS } from './tape.js'
 
@@ -41,6 +42,34 @@ export class Printer {
         }
       }
     })
+  }
+
+  /** 전원 설정을 읽는다. { autoOff: 10분 단위, autoOn } */
+  settings() { return this.#exclusive(async t => { await this.#query(t); return this.#readSettings(t) }) }
+
+  /** 전원 설정을 저장하고, 프린터에서 다시 읽어 확인한 값을 돌려준다. */
+  async setSettings(next) {
+    const want = checkSettings(next)
+    return this.#exclusive(async t => {
+      await this.#query(t)
+      await t.write(BEGIN)
+      for (const [name, value] of Object.entries(want)) await t.write(SET[name](value))
+      await t.write(STORE)
+      const now = await this.#readSettings(t)
+      if (now.autoOff !== want.autoOff || Number(now.autoOn) !== want.autoOn) throw fail('notSaved', '프린터에 저장되지 않았습니다. 다시 해 보세요.')
+      return now
+    })
+  }
+
+  async #readSettings(t) {
+    await t.write(BEGIN)
+    const read = async name => {
+      await t.write(GET[name])
+      const reply = await this.#bytes(t, Date.now() + this.#statusMs)
+      if (!reply) throw fail('noSettings', '이 프린터에서는 전원 설정을 읽을 수 없습니다.')
+      return valueOf(reply)
+    }
+    return { autoOff: await read('autoOff'), autoOn: await read('autoOn') === 1 }
   }
 
   /** USB 작업은 한 번에 하나만 한다. */
@@ -94,7 +123,7 @@ export class Printer {
   }
 
   /** 32바이트 응답 하나를 모은다. 시간이 다 되면 null. */
-  async #next(t, deadline) {
+  async #bytes(t, deadline) {
     const buf = []
     while (buf.length < STATUS_LENGTH) {
       if (Date.now() >= deadline) return null
@@ -102,7 +131,12 @@ export class Printer {
       if (!got.length) await sleep(20)
       buf.push(...got)
     }
-    return parseStatus(buf)
+    return buf
+  }
+
+  async #next(t, deadline) {
+    const buf = await this.#bytes(t, deadline)
+    return buf && parseStatus(buf)
   }
 }
 

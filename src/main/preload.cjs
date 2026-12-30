@@ -4,6 +4,8 @@ const call = (name, ...args) => ipcRenderer.invoke(name, ...args).then(r => { if
 contextBridge.exposeInMainWorld('ggulbam', {
   platform: process.platform,
   version: () => call('version'),
+  printerSettings: () => call('printerSettings'),
+  setPrinterSettings: next => call('setPrinterSettings', next),
   webState: () => call('webState'),
   webSet: isOn => call('webSet', isOn),
   webPort: port => call('webPort', port),

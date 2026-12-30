@@ -5,6 +5,7 @@ import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
 import { api, isWeb } from './api.js'
 import { showRows, setText } from './rows.js'
+import { startSettings } from './settings.js'
 import { clipImage, clipList, clipText, clipThumb, trimmed } from './art.js'
 import { frameList } from './frames.js'
 import { BARCODES, barcodeHint } from '../core/barcode.js'
@@ -15,13 +16,14 @@ import { startWeb } from './web.js'
 const $ = id => document.getElementById(id)
 const LANGS = { open: '기본 템플릿', mine: '내 템플릿', en: '영어', de: '독일어', es: '스페인어', fr: '프랑스어', it: '이탈리아어', ja: '일본어', pt: '포르투갈어(브라질)', 'pt-PT': '포르투갈어', 'zh-Hans': '중국어' }
 const LEAD_MM = 24 // 헤드와 칼 사이 거리. 앞을 자르지 않으면 라벨 앞에 붙는다.
-const STATUS_MS = 4000
+const STATUS_MS = 4000, SENT_MS = 1000
 const FULL = 96 / DPI // 배율 100%
 const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}
-let status = null, statusError = '', lastTape = null, label = null, isPrinting = false, message = ''
+let status = null, statusError = '', lastTape = null, label = null, isSent = false, message = ''
 const CANCELED = '인쇄를 취소했습니다.'
+let printError = '', myCuts = 0 // 보낸 라벨이 실패한 까닭은 다음 라벨을 만드는 동안에도 남긴다. myCuts 는 직접 취소해 답을 기다리는 수
 let notice = '' // 직접 한 일의 결과. message 가 이것과 같으면 오류로 보이지 않게 한다
 let clips = [], arts = [] // arts: 글자 옆에 넣는 것 [{ image, name, side, isPhoto } 또는 { type, text, name, side }]
 let frames = [], frame = '', pick = 'clips' // frame: 고른 테두리의 id, pick: 오른쪽에 보여 줄 목록
@@ -93,7 +95,7 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   const refit = mode === 'template' && selected && ownWidth(selected.item) !== tape().name ? ` · 원래 ${ownWidth(selected.item)}용을 ${tape().name}에 맞춤` : ''
   const tiny = label?.isTiny ? ' · 글자가 작아 읽기 어려울 수 있습니다' : ''
   $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${refit}${missing}${tiny}` : ''
-  $('error').textContent = error || message
+  $('error').textContent = error || message || printError
   $('error').className = !error && message && message === notice ? 'note' : ''
   updatePrint()
 }
@@ -641,7 +643,7 @@ document.addEventListener('keydown', e => {
 // 프린터
 
 async function poll() {
-  if (!isPrinting && !document.hidden) {
+  if (!document.hidden) {
     try { status = await api.status(); statusError = '' } catch (e) { status = null; statusError = e.message }
     // 테이프를 갈아 끼웠을 때만 따라간다. 직접 고른 폭은 그대로 둔다.
     if (status && findTape(status.tapeMM) && status.tapeMM !== lastTape) { $('tape').value = $('width').value = lastTape = status.tapeMM; showItems() }
@@ -674,8 +676,9 @@ function jobRow(id) {
 }
 
 async function cancelJob(id) {
-  if (jobs.find(j => j.id === id)?.isMine) notice = CANCELED
-  await report(() => api.cancelPrint(id).catch(e => { notice = ''; throw e }))
+  const isMine = jobs.find(j => j.id === id)?.isMine
+  if (isMine) myCuts++
+  await report(() => api.cancelPrint(id).catch(e => { if (isMine) myCuts--; throw e }))
   readJobs()
 }
 
@@ -694,26 +697,27 @@ function showJobs() {
 
 async function watchJobs() {
   if (!document.hidden) await readJobs()
-  setTimeout(watchJobs, jobs.length || isPrinting ? 1000 : STATUS_MS)
+  setTimeout(watchJobs, jobs.length ? 1000 : STATUS_MS)
 }
-
-/** 보낸 라벨의 차례. 0 이면 인쇄하고 있다. */
-const myTurn = () => Math.max(0, jobs.findIndex(j => j.isMine))
 
 function updatePrint() {
   if (status || statusError) showStatus()
   const isOther = status && status.tapeMM !== tape().mm
   $('save').disabled = !label
-  $('print').disabled = isPrinting || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
-  $('print').textContent = isPrinting ? myTurn() ? `대기 ${myTurn()}번째` : '인쇄 중' : status?.hasError || (!status && statusError) ? '프린터를 확인하세요' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : isOther ? '테이프를 끼우세요' : '인쇄'
+  $('print').disabled = isSent || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
+  $('print').textContent = isSent ? '보냈습니다' : status?.hasError || (!status && statusError) ? '프린터를 확인하세요' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : isOther ? '테이프를 끼우세요' : jobs.length ? `인쇄 · 앞에 ${jobs.length}건` : '인쇄'
 }
 
+/** 앞의 인쇄가 끝나기를 기다리지 않고 이어서 보낼 수 있다. 두 번 눌러 같은 라벨이 두 장 나오지 않게 잠깐만 막는다. */
 $('print').onclick = async () => {
-  isPrinting = true; message = notice = ''; $('error').textContent = ''; updatePrint()
-  const work = api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value), title: titleOf() })
-  setTimeout(readJobs, 100) // 앞에 기다리는 것이 있으면 바로 차례를 보여 준다
-  try { await work } catch (e) { message = e.message }
-  isPrinting = false; redraw(); readJobs()
+  isSent = true; message = notice = printError = ''; $('error').textContent = ''; updatePrint()
+  setTimeout(() => { isSent = false; updatePrint() }, SENT_MS)
+  setTimeout(readJobs, 100)
+  const title = titleOf()
+  try { await api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value), title }) } catch (e) {
+    if (e.code === 'canceled' && myCuts > 0) { myCuts--; message = notice = CANCELED } else printError = title ? `「${title.slice(0, 20)}」 ${e.message}` : e.message
+  }
+  redraw(); readJobs()
 }
 
 $('home').onclick = () => report(() => api.openHome())
@@ -741,6 +745,7 @@ new ResizeObserver(() => { redraw(); moreClips() }).observe(document.body)
 new ResizeObserver(() => { moreClips(); showWhere() }).observe($('clipGrid'))
 document.body.classList.toggle('web', isWeb)
 startWeb()
+startSettings()
 report(async () => { $('version').textContent = `버전 ${await api.version()} · ` })
 setMode('template')
 setArts([])

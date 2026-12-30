@@ -185,6 +185,11 @@ dialog p { word-break: keep-all }
 #queueList .now { color: var(--accent); font-weight: 600 }
 #queueList button { height: var(--small); padding: 0 8px }
 
+/* 프린터 설정 */
+#printerSet { height: var(--small) }
+#setNote { min-height: 20px; color: var(--sub) }
+#setNote.bad { color: var(--bad) }
+
 /* 웹 접속 */
 .web .local { display: none }
 #status { flex: 1; min-width: 0 }

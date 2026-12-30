@@ -202,6 +202,7 @@ export class Web {
   async #call(client, name, query, req, send) {
     const reply = value => send(200, 'json', JSON.stringify(value))
     try {
+      if (name === 'printed') return reply({ value: this.#printed(client, query) })
       const actions = this.actionsFor(client)
       if (!Object.hasOwn(actions, name)) throw fail('badInput', '이 기능은 앱에서만 쓸 수 있습니다.')
       const body = await readBody(req)
@@ -219,15 +220,26 @@ export class Web {
     return args
   }
 
-  /** 브라우저가 끊긴 요청을 스스로 다시 보낼 때가 있다. 같은 번호의 인쇄는 한 번만 한다. */
+  /**
+   * 접수만 하고 바로 답한다. 인쇄가 끝날 때까지 연결을 잡고 있으면, 브라우저가 한 서버에 여섯 개까지만 연결하므로 여러 장을 보냈을 때 취소도 할 수 없다.
+   * 브라우저가 끊긴 요청을 스스로 다시 보낼 때가 있다. 같은 번호의 인쇄는 한 번만 한다.
+   */
   #print(client, actions, query, body) {
     const id = `${client.id} ${query.get('job')}`
     if (!query.get('job')) throw fail('badInput', '요청이 올바르지 않습니다.')
-    if (!this.#jobs.has(id)) {
-      const image = { width: Number(query.get('width')), height: Number(query.get('height')), black: new Uint8Array(body) }
-      this.#jobs.set(id, Promise.resolve(actions.print(image, Number(query.get('tape')), { isPrecut: query.get('precut') !== 'false', copies: Number(query.get('copies')), title: query.get('title') ?? '' })))
-      if (this.#jobs.size > 100) this.#jobs.delete(this.#jobs.keys().next().value)
-    }
-    return this.#jobs.get(id)
+    if (this.#jobs.has(id)) return
+    const image = { width: Number(query.get('width')), height: Number(query.get('height')), black: new Uint8Array(body) }, job = { isDone: false, error: null }
+    this.#jobs.set(id, job)
+    Promise.resolve(actions.print(image, Number(query.get('tape')), { isPrecut: query.get('precut') !== 'false', copies: Number(query.get('copies')), title: query.get('title') ?? '' }))
+      .catch(e => { job.error = e }).finally(() => { job.isDone = true })
+    if (this.#jobs.size > 100) this.#jobs.delete(this.#jobs.keys().next().value)
+  }
+
+  /** 접수한 인쇄가 끝났으면 true. 실패했으면 그 오류를 낸다. */
+  #printed(client, query) {
+    const job = this.#jobs.get(`${client.id} ${query.get('job')}`)
+    if (!job) throw fail('unconfirmed') // 앱을 다시 켜면 결과를 알 수 없다
+    if (job.error) throw job.error
+    return job.isDone
   }
 }

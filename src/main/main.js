@@ -99,6 +99,10 @@ const web = new Web({
   root, libraryDir: library.dir, file: path.join(app.getPath('userData'), 'web.json'),
   actionsFor: client => ({ ...actionsFor(client), library: webLibrary }), onLeave: id => queue.leave(id)
 })
+/** 전원 설정은 프린터 옆에 있는 앱에서만 바꾼다. */
+const whenIdle = work => (...args) => { if (queue.isBusy) throw fail('printing', '인쇄가 모두 끝난 뒤에 다시 여세요.'); return work(...args) }
+handle('printerSettings', whenIdle(() => printer.settings()))
+handle('setPrinterSettings', whenIdle(next => printer.setSettings(next)))
 handle('webKick', id => web.kick(id))
 handle('webState', () => web.state())
 handle('webSet', isOn => web.set(isOn))
@@ -136,7 +140,10 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' || isCheck) app.quit() })
 
 function fakePrinter(seconds) {
+  let settings = { autoOff: 6, autoOn: true }
   return {
+    settings: async () => settings,
+    setSettings: async next => settings = next,
     status: async () => ({ tapeMM: 18, mediaType: 1, paper: null, ink: null, hasError: false, errors: [] }),
     print: (_image, _tape, { copies }) => { console.log('가짜 인쇄', copies); return new Promise(r => setTimeout(r, seconds * 1000 * copies)) }
   }
