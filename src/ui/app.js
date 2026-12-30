@@ -11,6 +11,7 @@ import { frameList } from './frames.js'
 import { BARCODES, barcodeHint } from '../core/barcode.js'
 import { packArt, unpackArt } from './keep.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
+import { showAlert } from './alert.js'
 import { startWeb } from './web.js'
 
 const $ = id => document.getElementById(id)
@@ -736,14 +737,14 @@ $('print').onclick = async () => {
     if (status) status = { ...status, hasHeld: isHeld }
     if (isHeld) message = notice = HELD
   } catch (e) {
-    if (e.code === 'canceled' && myCuts > 0) { myCuts--; message = notice = CANCELED } else printError = title ? `「${title.slice(0, 20)}」 ${e.message}` : e.message
+    if (e.code === 'canceled' && myCuts > 0) { myCuts--; message = notice = CANCELED } else showAlert('인쇄에 문제가 있습니다', printError = title ? `「${title.slice(0, 20)}」 ${e.message}` : e.message)
   }
   redraw(); readJobs()
 }
 
 $('cut').onclick = async () => {
   isCutting = true; message = notice = printError = ''; redraw()
-  try { await api.cut(); status = status && { ...status, hasHeld: false }; message = notice = '남은 라벨을 잘라 내보냈습니다.' } catch (e) { printError = e.message }
+  try { await api.cut(); status = status && { ...status, hasHeld: false }; message = notice = '남은 라벨을 잘라 내보냈습니다.' } catch (e) { showAlert('남은 라벨을 꺼내지 못했습니다', printError = e.message) }
   isCutting = false; redraw()
 }
 

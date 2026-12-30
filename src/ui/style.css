@@ -109,8 +109,8 @@ header { display: flex; align-items: center; gap: 8px }
 #view button[aria-pressed=true] { border-color: var(--accent); background: #dcebe9; box-shadow: var(--sink); color: var(--accent) }
 #zoomNow { min-width: 48px; text-align: center; color: var(--sub) }
 #info, #error { min-height: 20px; margin-top: 8px; color: var(--sub); text-align: center }
-#warnings { flex: none; align-self: center; max-width: 100%; margin: 4px 0 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: var(--round); background: #fdf0d9; color: #6b4000; font-size: 12px; line-height: 18px; list-style: none; text-align: center; word-break: keep-all }
-#warnings li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5b868 }
+#warnings { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none }
+#warnings li { max-width: 100%; padding: 8px 12px; border: 1px solid var(--warn); border-radius: var(--round); background: #fdf0d9; color: #6b4000; font-size: 12px; line-height: 18px; text-align: center; word-break: keep-all }
 #warnings strong { display: block; font-size: 14px; line-height: 20px }
 #info { color: var(--text); font-weight: 600 }
 #error { word-break: keep-all; min-height: 0; margin-top: 4px; color: var(--bad) }
@@ -247,7 +247,7 @@ dialog p { word-break: keep-all }
   #queue { order: 3; margin-top: 8px } /* 프린터 상태와 미리보기 사이 */
   #stage { order: 3; position: sticky; top: 0; z-index: 2; min-height: 132px; margin: 8px 0 0; padding: 8px 16px; background: var(--bg) }
   #view, #info, #warnings { order: 4; margin-inline: 16px }
-  #warnings { max-width: none }
+  #warnings li { flex: 1 1 100% }
   #view.off, #info:empty { display: none }
   #error { position: fixed; inset: auto 0 calc(73px + env(safe-area-inset-bottom)); z-index: 3; margin: 0; padding: 8px 16px; border-top: 1px solid var(--bad); background: var(--panel) } /* 어디까지 내려 보고 있어도 인쇄 버튼 위에 보인다 */
   #tplName { scroll-margin-top: 200px } /* 붙어 있는 미리보기에 가리지 않게 한다 */

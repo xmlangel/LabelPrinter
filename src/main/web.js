@@ -59,14 +59,16 @@ export class Web {
   /** actionsFor({ id, device }): 그 기기가 부를 수 있는 일. 여기에 없는 이름은 받지 않는다. onLeave(id): 기기를 끊었을 때, 번호가 없으면 모두 끊었을 때 부른다. */
   constructor({ root, libraryDir, file, actionsFor, onLeave = () => {}, port = PORT }) { Object.assign(this, { root, libraryDir, file, actionsFor, onLeave, port }) }
 
-  /** 앱을 켤 때 부른다. 전에 켜 두었으면 다시 켠다. */
+  /** 앱을 켤 때 부른다. 처음이면 켜고, 그 뒤로는 마지막에 켜거나 끈 대로 한다. */
   start() {
     return this.#inTurn(async () => {
       try {
         const { isOn, port, code, token, kicked } = JSON.parse(await fs.readFile(this.file, 'utf8'))
         if (isPort(port)) this.port = port
         if (/^\d{6}$/.test(code) && /^[0-9a-f]{48}$/.test(token)) { this.#keys = { code, token }; this.#kicked = new Set(kicked); this.#isOn = isOn === true }
-      } catch { /* 처음 켰거나 읽을 수 없으면 꺼진 상태로 시작한다 */ }
+      } catch (e) { // 파일을 읽을 수 없으면 꺼 둔 것일 수 있으므로 처음일 때만 켠다
+        if (e.code === 'ENOENT') { this.#isOn = true; await this.#save().catch(console.error) }
+      }
       if (this.#isOn) await this.#listen()
       return this.state()
     })

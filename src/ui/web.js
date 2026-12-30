@@ -1,5 +1,6 @@
 // 앱의 「웹 접속」 창. 켜고 끄며, 다른 기기에서 접속할 주소를 QR 로 보여 준다.
 import { encode } from '../core/barcode.js'
+import { showAlert } from './alert.js'
 import { api, isWeb } from './api.js'
 import { showRows, setText } from './rows.js'
 
@@ -67,7 +68,8 @@ const run = async work => {
 export function startWeb() {
   if (isWeb) return
   $('web').hidden = false
-  $('web').onclick = () => { $('webBox').showModal(); run(api.webState) } // 네트워크가 바뀌었을 수 있어 열 때마다 읽는다
+  const open = () => { $('webBox').showModal(); run(api.webState) }
+  $('web').onclick = open // 네트워크가 바뀌었을 수 있어 열 때마다 읽는다
   $('webOn').onchange = () => run(() => api.webSet($('webOn').checked))
   $('webUrl').onchange = showQR
   $('webPort').oninput = () => { $('webPortSet').disabled = Number($('webPort').value) === state?.port }
@@ -79,5 +81,8 @@ export function startWeb() {
     $('webCopy').textContent = '복사했습니다'
     setTimeout(() => { $('webCopy').textContent = '주소 복사' }, 1500)
   }
-  run(api.webState).then(watch)
+  run(api.webState).then(() => {
+    if (state?.error) showAlert('웹 접속을 켜지 못했습니다', `${state.error} 이 컴퓨터에서 인쇄하는 데는 문제가 없습니다.`, { label: '웹 접속 설정 열기', run: open })
+    watch()
+  })
 }

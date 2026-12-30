@@ -178,3 +178,14 @@ test('공유기 주소를 먼저 보여 준다', () => {
   const n = (address, more) => ({ address, family: 'IPv4', internal: false, ...more })
   assert.deepEqual(addresses({ lo: [n('127.0.0.1', { internal: true })], vpn: [n('100.74.1.2')], hyper: [n('172.20.0.1')], en0: [n('192.168.0.5'), n('fe80::1', { family: 'IPv6' })], x: [n('169.254.1.1')] }), ['192.168.0.5', '172.20.0.1', '100.74.1.2'])
 })
+
+test('처음 켜면 웹 접속이 켜지고, 끈 뒤나 설정 파일이 깨졌을 때는 켜지 않는다', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ggulbam-')), file = path.join(dir, 'web.json'), all = []
+  t.after(async () => { for (const w of all) await w.set(false); await fs.rm(dir, { recursive: true }) })
+  const start = () => { const w = new Web({ root, libraryDir: dir, file, actionsFor: () => ({}), port: 0 }); all.push(w); return w.start() }
+  assert.deepEqual([(await start()).isRunning, JSON.parse(await fs.readFile(file, 'utf8')).isOn], [true, true])
+  const { token } = JSON.parse(await fs.readFile(file, 'utf8')); await start()
+  assert.equal(JSON.parse(await fs.readFile(file, 'utf8')).token, token) // 다시 켜도 접속해 있던 기기가 번호를 다시 넣지 않는다
+  await all[0].set(false); assert.equal((await start()).isRunning, false)
+  await fs.writeFile(file, '{'); assert.equal((await start()).isRunning, false)
+})
