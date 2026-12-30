@@ -1,11 +1,12 @@
 import { paint } from '../core/canvas.js'
 import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { findTape } from '../core/tape.js'
+import { api } from './api.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
 const q = new URLSearchParams(location.search), part = +q.get('part'), of = +q.get('of'), step = +q.get('step')
 const isMine = q.get('mine') === '1' // .workspace/mine/ 에 둔 기준 그림과 비교한다
-const { items, fonts } = await ggulbam.library()
+const { items, fonts } = await api.library()
 registerFonts(fonts)
 
 /** 검은 점마다 상대 그림의 r 점 안에 검은 점이 있는 비율. 양쪽의 조화 평균을 쓴다. */

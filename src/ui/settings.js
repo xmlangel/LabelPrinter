@@ -26,7 +26,7 @@ function show(next) {
 
 async function run(doing, done, work) {
   update(true); say(doing)
-  try { show(await work()); say(done) } catch (e) { say(e.message, true) }
+  try { show(await work()); say(done) } catch (e) { say(e.message, e.code !== 'printing') }
   update()
 }
 
@@ -38,5 +38,10 @@ export function startSettings() {
     run('프린터에서 읽는 중입니다.', '', api.printerSettings)
   }
   $('autoOff').onchange = $('autoOn').onchange = () => { say(''); update() }
-  $('setOk').onclick = () => run('저장하는 중입니다.', '프린터에 저장했습니다.', () => api.setPrinterSettings(chosen()))
+  $('setClose').onclick = () => $('setBox').close()
+  $('setBox').querySelector('form').onsubmit = e => { // Enter 를 눌러도 저장한다. 바뀐 값이 없으면 저장 버튼이 꺼져 있어 오지 않는다
+    e.preventDefault()
+    const next = chosen()
+    run('저장하는 중입니다.', '프린터에 저장했습니다.', () => api.setPrinterSettings(next))
+  }
 }

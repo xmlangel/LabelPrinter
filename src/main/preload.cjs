@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron')
-// 오류의 안내 문구를 그대로 넘긴다. Electron 이 앞에 붙이는 말을 피하려고 값으로 주고받는다.
-const call = (name, ...args) => ipcRenderer.invoke(name, ...args).then(r => { if (r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code }); return r.value })
+// 성공과 실패를 { value } 나 { error } 로 그대로 넘긴다. 오류 객체로 던지면 화면으로 넘어가면서 code 가 사라진다. api.js 가 오류로 바꾼다.
+const call = (name, ...args) => ipcRenderer.invoke(name, ...args)
 contextBridge.exposeInMainWorld('ggulbam', {
   platform: process.platform,
   version: () => call('version'),

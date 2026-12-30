@@ -33,4 +33,11 @@ const web = {
 }
 for (const name of ['version', 'status', 'queue', 'cancelPrint', 'library', 'savedList', 'savedRead', 'savedWrite', 'savedTrash']) web[name] = (...args) => call(name, JSON.stringify(args))
 
-export const api = window.ggulbam ?? web
+const unwrap = work => async (...args) => {
+  const { value, error } = await work(...args) ?? {}
+  if (error) throw fail(error.code, error.message)
+  return value
+}
+const inApp = () => Object.fromEntries(Object.entries(window.ggulbam).map(([name, x]) => [name, typeof x === 'function' ? unwrap(x) : x]))
+
+export const api = isWeb ? web : inApp()

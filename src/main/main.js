@@ -100,7 +100,7 @@ const web = new Web({
   actionsFor: client => ({ ...actionsFor(client), library: webLibrary }), onLeave: id => queue.leave(id)
 })
 /** 전원 설정은 프린터 옆에 있는 앱에서만 바꾼다. */
-const whenIdle = work => (...args) => { if (queue.isBusy) throw fail('printing', '인쇄가 모두 끝난 뒤에 다시 여세요.'); return work(...args) }
+const whenIdle = work => (...args) => { if (queue.isBusy) throw fail('printing', '인쇄 중에는 설정을 볼 수 없습니다. 인쇄가 끝난 뒤 다시 여세요.'); return work(...args) }
 handle('printerSettings', whenIdle(() => printer.settings()))
 handle('setPrinterSettings', whenIdle(next => printer.setSettings(next)))
 handle('webKick', id => web.kick(id))

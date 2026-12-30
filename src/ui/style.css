@@ -83,8 +83,9 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #save { width: 72px; height: var(--main); padding: 0 }
 #print { flex: 1 }
 #print, .main { height: var(--main); border-color: var(--accent-dark); background: linear-gradient(#187a71, var(--accent)); color: #fff; font-weight: 600 }
-#print:hover, .main:hover { background: var(--accent-dark) }
-#print:active, .main:active { background: var(--accent-dark) }
+#print:hover:not(:disabled), .main:hover:not(:disabled) { background: var(--accent-dark) }
+#print:active:not(:disabled), .main:active:not(:disabled) { background: var(--accent-dark) }
+select:disabled { opacity: .55; cursor: default }
 #print:disabled { border-color: transparent; background: var(--off); color: var(--off-text) }
 
 /* 오른쪽: 미리보기와 목록 */
