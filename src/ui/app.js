@@ -15,7 +15,7 @@ const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}, image = null
 let status = null, statusError = '', lastTape = null, label = null, isPrinting = false, message = ''
-let clips = [], arts = [] // arts: 글자와 함께 넣는 그림 [{ image, name, side, isPhoto }]
+let clips = [], arts = [] // arts: 글자 옆에 넣는 것 [{ image, name, side, isPhoto } 또는 { type, text, name, side }]
 let zoom = null, shownZoom = FULL // zoom 이 null 이면 페이지 맞춤
 
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text })
@@ -43,11 +43,14 @@ function makeLabel() {
   if (mode === 'image' && !image) return null
   const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value), artScale: $('artScale').value / 100 }
   const typed = mode === 'text' ? readText() : { text: $(mode).value }
-  return drawSimple({ type: mode, ...typed, caption: $('caption').value, image, arts }, style, tape())
+  return drawSimple({ type: mode, ...typed, caption: $('caption').value, captionSide: $('captionSide').value, image, arts }, style, tape())
 }
 
 function redraw() {
-  $('artSet').hidden = !arts.length && !$('text').querySelector('img')
+  const hasPicture = Boolean($('text').querySelector('img')), hasCaption = Boolean($('caption').value.trim())
+  $('artSet').hidden = !arts.length && !hasPicture; $('artScaleBox').hidden = !hasPicture && !arts.some(a => a.image)
+  $('captionSideBox').hidden = !hasCaption
+  $('styleBox').hidden = !(mode === 'text' || (mode !== 'template' && hasCaption)); $('fontBox').hidden = $('styleBox').hidden && mode !== 'barcode'
   $('scaleOut').value = `${$('scale').value}%`; $('artScaleOut').value = `${$('artScale').value}%`; $('marginOut').value = `${$('margin').value}mm`
   $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
@@ -301,10 +304,10 @@ function addClips() {
 const SIDES = { left: '왼쪽', right: '오른쪽', both: '양쪽' }
 let adding = Promise.resolve() // 빠르게 여러 개를 눌러도 누른 차례대로 넣는다
 
-function addArt(open, info) {
+function addArt(open, info, place) {
   adding = adding.then(async () => {
     message = ''
-    const side = $('artPlace').value
+    const side = place ?? $('artPlace').value
     try {
       const art = { ...info, side, image: await trimmed(await open()) }
       if (side === 'inline') insertArt(art); else setArts([...arts, art])
@@ -354,30 +357,56 @@ function readText() {
   return { text: read($('text')), inline }
 }
 
+function picture(image) {
+  const c = document.createElement('canvas')
+  c.width = image.width; c.height = image.height; c.getContext('2d').drawImage(image, 0, 0)
+  return c
+}
+
+/** 글자 옆 QR 과 바코드의 내용. 목록을 다시 만들지 않아야 쓰는 동안 커서가 남는다. */
+function codeInput(a, i) {
+  const box = Object.assign(document.createElement('input'), { value: a.text, placeholder: a.type === 'qr' ? 'QR 내용 (글자·주소)' : '바코드 내용 (영문·숫자·기호)' })
+  box.setAttribute('aria-label', `${a.name} 내용`)
+  box.oninput = () => { arts = arts.map((x, k) => k === i ? { ...x, text: box.value } : x); message = ''; redraw() }
+  return box
+}
+
+/** 글자 옆 자리. 「커서 자리」를 골라 두었으면 오른쪽에 넣는다. */
+const besideText = () => $('artPlace').value === 'inline' ? 'right' : $('artPlace').value
+
+function addCode(type, name) {
+  setArts([...arts, { type, name, text: '', side: besideText() }])
+  $('artList').lastElementChild.querySelector('input').focus()
+}
+$('addQR').onclick = () => addCode('qr', 'QR')
+$('addBarcode').onclick = () => addCode('barcode', '바코드')
+
 function setArts(next) {
   arts = next
   $('artList').replaceChildren(...arts.map((a, i) => {
-    const row = document.createElement('li'), pic = document.createElement('canvas'), name = document.createElement('span'), side = document.createElement('select')
-    pic.width = a.image.width; pic.height = a.image.height; pic.getContext('2d').drawImage(a.image, 0, 0)
+    const row = document.createElement('li'), name = document.createElement('span'), side = document.createElement('select')
     name.textContent = name.title = a.name
     side.setAttribute('aria-label', `${a.name} 자리`)
     side.append(...Object.entries(SIDES).map(([k, v]) => option(k, v))); side.value = a.side
     side.onchange = () => setArts(arts.map((x, k) => k === i ? { ...x, side: side.value } : x))
     const button = (text, label, onclick) => { const b = Object.assign(document.createElement('button'), { textContent: text, title: label, onclick }); b.setAttribute('aria-label', `${a.name} ${label}`); return b }
-    const up = button('↑', '앞으로 옮기기', () => setArts([...arts.slice(0, i - 1), a, arts[i - 1], ...arts.slice(i + 1)]))
+    const up = button('↑', '앞으로 옮기기', () => setArts([...arts.slice(0, i - 1), arts[i], arts[i - 1], ...arts.slice(i + 1)]))
     up.disabled = i === 0
-    row.append(pic, name, side, up, button('×', '빼기', () => setArts(arts.filter((_, k) => k !== i))))
+    row.append(a.image ? picture(a.image) : '', name, side, up, button('×', '빼기', () => setArts(arts.filter((_, k) => k !== i))))
+    if (!a.image) row.append(codeInput(a, i))
     return row
   }))
   redraw()
 }
 
 $('artOff').onclick = () => { $('text').querySelectorAll('img').forEach(e => e.remove()); setArts([]) }
-$('artFile').onclick = () => $('artInput').click()
+let imagePlace // 이미지를 넣을 자리. 비어 있으면 목록 위에서 고른 자리를 따른다
+$('artFile').onclick = () => { imagePlace = undefined; $('artInput').click() }
+$('addImage').onclick = () => { imagePlace = besideText(); $('artInput').click() }
 $('artInput').onchange = async () => {
   const files = [...$('artInput').files]
   $('artInput').value = '' // 같은 파일을 다시 골라도 바뀐 것으로 본다
-  for (const file of files) addArt(() => createImageBitmap(file).catch(() => { throw new Error(`열 수 없는 이미지입니다: ${file.name}`) }), { name: file.name, isPhoto: true })
+  for (const file of files) addArt(() => createImageBitmap(file).catch(() => { throw new Error(`열 수 없는 이미지입니다: ${file.name}`) }), { name: file.name, isPhoto: true }, imagePlace)
 }
 
 // 프린터
@@ -420,7 +449,7 @@ $('tape').value = $('width').value = 18
 $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
 for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode) }
-for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
+for (const id of ['text', 'barcode', 'qr', 'caption', 'captionSide', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
 $('image').onchange = async () => {
   message = ''
   try { image = $('image').files[0] ? await createImageBitmap($('image').files[0]) : null } catch { image = null; message = '열 수 없는 이미지입니다.' }

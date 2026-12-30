@@ -59,12 +59,16 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #text { min-height: 96px; max-height: 220px; overflow: auto; margin: 4px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text }
 #text img { height: 20px; margin: 0 2px; vertical-align: middle }
 #artBox { margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--card) }
+#artAdd { display: flex; align-items: center; gap: 4px; margin-bottom: 8px }
+#artAdd span { flex: 1 }
+#artAdd button { height: var(--small); padding: 0 10px }
 #artHint { color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all }
 #artList { list-style: none }
 #artList:not(:empty) { margin-top: 8px }
-#artList li { display: flex; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--line) }
+#artList li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--line) }
 #artList canvas { flex: none; width: 28px; height: 28px; object-fit: contain }
 #artList span { flex: 1; min-width: 0; margin: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub) }
+#artList input { flex: 1 0 100% }
 #artList select { flex: none; width: 88px; height: var(--small); line-height: 26px }
 #artList button { width: var(--small); height: var(--small); padding: 0 }
 #artOff { height: var(--small) }
