@@ -28,10 +28,15 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; paddi
 header { display: flex; align-items: center; gap: 8px }
 #dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa6ab }
 #dot.ok { background: #2e9e5b } #dot.bad { background: var(--bad) }
-#stage { flex: none; min-height: 170px; margin-top: 12px; overflow: auto; display: flex; align-items: center }
-main.solo #stage { flex: 1 }
+#stage { flex: none; min-height: 170px; max-height: 240px; margin-top: 12px; overflow: auto; display: flex; align-items: center }
+main.solo #stage { flex: 1; max-height: none }
 #label { flex: none; margin: auto; border: 1px solid #b9c3c8 }
 #canvas { display: block }
+#view { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px }
+#view button { min-width: 32px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
+#view button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600 }
+#view button:disabled { color: #a9b5b9 }
+#zoomNow { min-width: 46px; text-align: center; color: var(--sub) }
 #info { margin: 8px 0 0; color: var(--sub); text-align: center }
 #error { margin: 4px 0 0; color: var(--bad); text-align: center }
 #info:empty, #error:empty { display: none }
@@ -39,6 +44,9 @@ main.solo #stage { flex: 1 }
 #filters { display: flex; gap: 8px; margin-bottom: 8px }
 #filters > * { margin: 0; flex: 1; min-width: 0 }
 #filters button { flex: none; padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
+#place { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line) }
+#path { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; font-size: 12px; color: var(--sub) }
+#place button { flex: none; min-width: 84px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
 #grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 112px; gap: 8px; padding: 2px }
 #grid button { display: flex; flex-direction: column; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff }
 #grid button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }

@@ -32,7 +32,7 @@ export function drawWhole(doc, dpi, { values = {}, images = {} } = {}) {
   const s = dpi / 72, size = [Math.round(doc.length * s), Math.round(doc.width * s)]
   const ctx = newCanvas(...(doc.isPortrait ? size.reverse() : size))
   drawPage(ctx, doc, s, values, images)
-  return toBitmap(ctx, { limit: false })
+  return toBitmap(ctx)
 }
 
 function drawPage(ctx, doc, s, values, images) {

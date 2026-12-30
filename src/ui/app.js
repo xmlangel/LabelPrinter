@@ -1,16 +1,20 @@
 import { paint, withSideMargin } from '../core/canvas.js'
 import { DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
 import { drawTemplate, drawWhole } from '../core/draw-template.js'
-import { DPI, findTape, lengthMM, TAPES } from '../core/tape.js'
+import { tooLong } from '../core/printer.js'
+import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
 const $ = id => document.getElementById(id), api = window.ggulbam
 const LANGS = { mine: '내 템플릿', en: '영어', de: '독일어', es: '스페인어', fr: '프랑스어', it: '이탈리아어', ja: '일본어', pt: '포르투갈어(브라질)', 'pt-PT': '포르투갈어', 'zh-Hans': '중국어' }
 const LEAD_MM = 24 // 헤드와 칼 사이 거리. 앞을 자르지 않으면 라벨 앞에 붙는다.
 const STATUS_MS = 4000
+const FULL = 96 / DPI // 배율 100%
+const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}, image = null
 let status = null, statusError = '', lastTape = null, label = null, isPrinting = false, message = ''
+let zoom = null, shownZoom = FULL // zoom 이 null 이면 페이지 맞춤
 
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text })
 const tapeOf = item => TAPES.find(t => Math.abs(t.pt - item.width) < 0.6)
@@ -44,22 +48,34 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
   let error = ''
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
-  $('label').hidden = !label
+  $('label').hidden = $('view').hidden = !label
   if (label) {
     const t = tape(), isLoaded = status?.tapeMM === t.mm
     const paper = isLoaded && status.paper?.hex || '#ffffff', ink = isLoaded && status.ink?.hex || '#111111'
     paint($('canvas'), label, paper, ink)
     const lead = $('precut').checked ? 0 : (LEAD_MM / 25.4) * DPI
     const edge = Math.max(0, ((parseFloat(t.name) / 25.4) * DPI - t.dots) / 2) // 인쇄할 수 없는 위아래
-    const zoom = Math.max(0.5, Math.min(1.1, ($('stage').clientWidth - 8) / (label.width + lead)))
-    $('canvas').style.width = `${label.width * zoom}px`
+    if (label.width > MAX_DOTS) error = tooLong(label.width).message
+    const z = shownZoom = zoom ?? Math.min(FIT_MAX, ($('stage').clientWidth - 8) / (label.width + lead))
+    $('canvas').style.width = `${label.width * z}px`
     $('label').style.background = paper
-    $('label').style.padding = `${edge * zoom}px 0 ${edge * zoom}px ${lead * zoom}px`
+    $('label').style.padding = `${edge * z}px 0 ${edge * z}px ${lead * z}px`
+    $('zoomNow').value = `${Math.round((z / FULL) * 100)}%`
+    $('fit').setAttribute('aria-pressed', zoom === null)
+    $('zoomOut').disabled = z <= MIN_ZOOM; $('zoomIn').disabled = z >= MAX_ZOOM
   }
   const missing = mode === 'template' && selected?.missing ? ` · 표시하지 못하는 그림 ${selected.missing}개` : ''
   $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${missing}` : ''
   $('error').textContent = error || message
   updatePrint()
+}
+
+/** 보던 자리를 가운데에 둔 채 배율을 바꾼다. null 은 페이지 맞춤이다. */
+function setZoom(next) {
+  const s = $('stage'), at = (s.scrollLeft + s.clientWidth / 2) / s.scrollWidth
+  zoom = next && Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next))
+  redraw()
+  s.scrollLeft = at * s.scrollWidth - s.clientWidth / 2
 }
 
 // 템플릿
@@ -114,6 +130,7 @@ async function choose(item) {
   for (const b of $('grid').children) b.setAttribute('aria-pressed', b.dataset.id === item.id)
   $('tplName').textContent = item.name
   $('tplMargin').hidden = false
+  showPath(item)
   $('tplSide').min = loaded.doc.objects.some(o => o.type === 'barcode') ? 3 : 0 // 바코드는 좌우가 비어 있어야 읽힌다
   $('fields').replaceChildren(...loaded.doc.fields.map((f, i) => {
     const l = document.createElement('label'), box = document.createElement(f.isBarcode ? 'input' : 'textarea')
@@ -126,6 +143,20 @@ async function choose(item) {
   if (!loaded.doc.fields.length) $('fields').textContent = '바꿀 글자가 없는 템플릿입니다.'
   redraw()
 }
+
+async function showPath(item) {
+  $('place').hidden = true
+  const file = await api.templateFile(item.id).catch(() => '')
+  if (selected?.item.id !== item.id) return // 그 사이 다른 템플릿을 골랐다
+  $('path').textContent = file; $('place').hidden = !file; $('copyPath').textContent = '경로 복사'
+}
+
+$('copyPath').onclick = async () => {
+  try { await api.copyTemplateFile(selected.item.id) } catch (e) { message = e.message; return redraw() }
+  $('copyPath').textContent = '복사했습니다'
+  setTimeout(() => { $('copyPath').textContent = '경로 복사' }, 1500)
+}
+$('showFile').onclick = () => api.showTemplateFile(selected.item.id).catch(e => { message = e.message; redraw() })
 
 /** 내 템플릿 폴더가 바뀌었는지 볼 때도 쓴다. */
 async function loadItems() {
@@ -195,7 +226,7 @@ function showStatus() {
 
 function updatePrint() {
   const isOther = status && status.tapeMM !== tape().mm
-  $('print').disabled = isPrinting || !label || !status || status.hasError || isOther
+  $('print').disabled = isPrinting || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
   $('print').textContent = isPrinting ? '인쇄 중' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : '인쇄'
 }
 
@@ -219,6 +250,9 @@ $('image').onchange = async () => {
   try { image = $('image').files[0] ? await createImageBitmap($('image').files[0]) : null } catch { image = null; message = '열 수 없는 이미지입니다.' }
   redraw()
 }
+$('fit').onclick = () => setZoom(null)
+$('zoomOut').onclick = () => setZoom(shownZoom / STEP)
+$('zoomIn').onclick = () => setZoom(shownZoom * STEP)
 $('lang').onchange = fillCategories
 $('width').onchange = $('category').onchange = $('search').oninput = showItems
 new ResizeObserver(redraw).observe(document.querySelector('main'))

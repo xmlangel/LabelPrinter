@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, session, shell } from 'electron'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -58,6 +58,9 @@ handle('addTemplate', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'P-touch 템플릿, 템플릿 묶음', extensions: ['lbx', 'zip'] }] })
   return r.canceled ? null : library.add(r.filePaths)
 })
+handle('templateFile', id => library.fileOf(id))
+handle('copyTemplateFile', async id => clipboard.writeText(await library.fileOf(id)))
+handle('showTemplateFile', async id => shell.showItemInFolder(await library.fileOf(id)))
 handle('openMyFolder', async () => { await library.list(); await shell.openPath(library.myDir) })
 
 app.whenReady().then(async () => {

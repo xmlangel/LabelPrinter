@@ -40,6 +40,16 @@ test('묶음을 새로 넣어도 내 템플릿은 남고, 같은 이름의 다�
   await fs.access(path.join(library.dir, 'items', items[0].id, 'label.xml'))
 })
 
+test('템플릿 파일의 위치를 알려 준다', async t => {
+  const { dir, put, library } = await setup(t)
+  await library.add([await put('b.zip', { 'library/library.json': JSON.stringify([{ id: '0001', lang: 'en', kind: 'Label', category: 'A', name: 'x' }, { id: '0002', lang: 'en', kind: 'Label', category: '', name: 'y' }]), 'library/originals/en/Label/A/x.lbx': '' }), await put('명함.lbx', { 'label.xml': XML })])
+  const mine = (await library.list()).items[0]
+  assert.equal(await library.fileOf(mine.id), path.join(dir, 'lbx/명함.lbx'))
+  assert.equal(await library.fileOf('0001'), path.join(dir, 'library/originals/en/Label/A/x.lbx'))
+  assert.equal(await library.fileOf('0002'), path.join(dir, 'library/items/0002/label.xml')) // 원본이 없는 묶음
+  await assert.rejects(library.fileOf('없음'), e => e.code === 'badTemplate')
+})
+
 test('잘못된 파일은 기존 템플릿을 바꾸지 않는다', async t => {
   const { dir, put, library } = await setup(t)
   await library.add([await put('b.zip', { 'library/library.json': '[{"id":"0001"}]' })])

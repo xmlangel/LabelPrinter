@@ -20,6 +20,15 @@ export class Library {
     return { items: [...mine.items, ...items], fonts, failed: mine.failed }
   }
 
+  /** 템플릿 파일의 위치. 원본 .lbx 가 없는 묶음이면 앱이 읽는 파일을 알려 준다. */
+  async fileOf(id) {
+    const x = (await this.list()).items.find(i => i.id === id)
+    if (!x) throw fail('badTemplate', '템플릿 파일이 없습니다. 목록에서 다시 고르세요.')
+    if (x.file) return path.join(this.myDir, x.file)
+    const original = path.join(this.dir, 'originals', ...[x.lang, x.kind, x.category, x.name].filter(Boolean).map(s => s.replaceAll('/', '-'))) + '.lbx'
+    return await exists(original) ? original : path.join(this.dir, 'items', x.id, 'label.xml')
+  }
+
   /** .lbx 는 내 템플릿 폴더로 복사하고, 다른 컴퓨터에서 만든 템플릿 묶음(.zip)은 통째로 바꾼다. */
   async add(paths) {
     const isZip = f => path.extname(f).toLowerCase() === '.zip', added = []
@@ -51,7 +60,7 @@ export class Library {
           for (const [n, data] of Object.entries(made.files)) await fs.writeFile(path.join(to, n), data)
           this.#made.set(key, item = made.item)
         }
-        items.push(item)
+        items.push({ ...item, file: name })
       } catch { failed.push(name) } // 복사 중인 파일일 수 있어 다음에 다시 읽는다
     }
     return { items, failed }
