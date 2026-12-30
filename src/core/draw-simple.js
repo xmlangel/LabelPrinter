@@ -1,4 +1,4 @@
-// 템플릿 없이 바로 만드는 라벨: 글자, 바코드, QR, 이미지
+// 템플릿 없이 바로 만드는 라벨. 글자, 바코드, QR, 이미지를 함께 넣는다
 import { encode } from './barcode.js'
 import { dithered, fillLetters, newCanvas, toBitmap } from './canvas.js'
 import { fail } from './errors.js'
@@ -10,13 +10,10 @@ const GAP = 0.12, SAMPLE = '힣꿇Ågj|' // 줄마다 크기가 달라지지 않
 export const dots = mm => Math.round((mm / 25.4) * DPI)
 
 /** 그림, 바코드, QR 은 글자 왼쪽이나 오른쪽에 놓고, 글자가 없으면 그것만 차례대로 놓는다. */
-export function drawSimple(content, style, tape) {
-  const isText = content.type === 'text', text = (isText ? content.text : content.caption) ?? ''
-  if (content.type === 'image' && !content.image) throw fail('empty')
+export function drawSimple({ text, inline, arts = [] }, style, tape) {
   // arts: { type: 'barcode' | 'qr', text, side } 또는 { image, isPhoto, side }
-  const arts = isText ? (content.arts ?? []).filter(a => a.image || a.text.trim()) : [{ ...content, side: content.captionSide === 'left' ? 'right' : 'left' }]
-  const pieces = arts.map(a => ({ side: a.side, ...PIECE[a.type ?? 'art'](a, style, tape) }))
-  const t = !pieces.length || text.trim() ? textBlock(text, style, tape.dots, content.inline) : null
+  const pieces = arts.filter(a => a.image || a.text.trim()).map(a => ({ side: a.side, ...PIECE[a.type ?? 'art'](a, style, tape) }))
+  const t = !pieces.length || text.trim() ? textBlock(text, style, tape.dots, inline) : null
   const on = side => pieces.filter(p => p.side === side || p.side === 'both')
   const row = t ? [...on('left'), t, ...on('right')] : pieces
   const margin = dots(style.marginMM), gap = Math.round(tape.dots * 0.1), at = []
@@ -34,10 +31,6 @@ const PIECE = {
   art(a, style, tape) {
     const h = Math.round(tape.dots * style.artScale), y = Math.round((tape.dots - h) / 2), w = Math.max(1, Math.round((a.image.width * h) / a.image.height))
     return { width: w, draw: (c, x) => drawArt(c, a, x, y, w, h) }
-  },
-  image({ image }, style, tape) {
-    const w = Math.max(1, Math.round((image.width * tape.dots) / image.height))
-    return { width: w, draw: (c, x) => drawArt(c, { image, isPhoto: true }, x, 0, w, tape.dots) }
   },
   barcode({ text }, style, tape) {
     const code = encode('CODE128', text), m = 2 // 막대 하나 0.28mm
