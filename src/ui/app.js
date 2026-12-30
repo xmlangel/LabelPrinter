@@ -1,5 +1,5 @@
-import { paint } from '../core/canvas.js'
-import { DEFAULT_STYLE, drawSimple } from '../core/draw-simple.js'
+import { paint, withSideMargin } from '../core/canvas.js'
+import { DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
 import { drawTemplate } from '../core/draw-template.js'
 import { DPI, findTape, lengthMM, TAPES } from '../core/tape.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
@@ -27,7 +27,11 @@ function setMode(next) {
 // 라벨 만들기
 
 function makeLabel() {
-  if (mode === 'template') return selected ? drawTemplate(selected.doc, tape(), { values, images: selected.images }) : null
+  if (mode === 'template') {
+    if (!selected) return null
+    const drawn = drawTemplate(selected.doc, tape(), { values, images: selected.images })
+    return $('ownMargin').checked ? withSideMargin(drawn, dots(Number($('tplSide').value))) : drawn
+  }
   if (mode === 'image' && !image) return null
   const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value) }
   return drawSimple({ type: mode, text: $(mode === 'image' ? 'text' : mode).value, caption: $('caption').value, image }, style, tape())
@@ -35,6 +39,7 @@ function makeLabel() {
 
 function redraw() {
   $('scaleOut').value = `${$('scale').value}%`; $('marginOut').value = `${$('margin').value}mm`
+  $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
   let error = ''
@@ -101,6 +106,8 @@ async function choose(item) {
   selected = { item, ...loaded }; values = {}
   for (const b of $('grid').children) b.setAttribute('aria-pressed', b.dataset.id === item.id)
   $('tplName').textContent = item.name
+  $('tplMargin').hidden = false
+  $('tplSide').min = loaded.doc.objects.some(o => o.type === 'barcode') ? 3 : 0 // 바코드는 좌우가 비어 있어야 읽힌다
   $('fields').replaceChildren(...loaded.doc.fields.map((f, i) => {
     const l = document.createElement('label'), box = document.createElement(f.isBarcode ? 'input' : 'textarea')
     if (!f.isBarcode) box.rows = Math.min(4, f.value.split('\n').length)
@@ -177,7 +184,7 @@ $('tape').value = $('width').value = 18
 $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
 for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode) }
-for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies']) $(id).addEventListener('input', () => { message = ''; redraw() })
+for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
 $('image').onchange = async () => {
   message = ''
   try { image = $('image').files[0] ? await createImageBitmap($('image').files[0]) : null } catch { image = null; message = '열 수 없는 이미지입니다.' }

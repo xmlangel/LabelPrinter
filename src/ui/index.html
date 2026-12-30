@@ -15,7 +15,8 @@
     <button role="tab" data-mode="image">이미지</button>
   </nav>
   <div id="form">
-    <section data-for="template"><h2 id="tplName">템플릿을 고르세요</h2><div id="fields"></div></section>
+    <section data-for="template"><h2 id="tplName">템플릿을 고르세요</h2><div id="fields"></div>
+      <div id="tplMargin" hidden><label class="check"><input id="ownMargin" type="checkbox">좌우 여백 직접 조절</label><label id="tplSideBox">좌우 여백 <output id="tplSideOut"></output><input id="tplSide" type="range" min="0" max="20" value="2"></label></div></section>
     <section data-for="text"><label>글자 (5줄까지)<textarea id="text" rows="4">라벨 내용</textarea></label></section>
     <section data-for="barcode"><label>바코드 내용 (영문·숫자·기호)<input id="barcode" value="ABC-12345"></label></section>
     <section data-for="qr"><label>QR 내용<textarea id="qr" rows="3">https://example.com</textarea></label><label>옆에 넣을 글자 (선택)<textarea id="caption" rows="2"></textarea></label></section>

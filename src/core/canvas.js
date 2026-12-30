@@ -18,6 +18,19 @@ export function toBitmap(ctx, { limit = true } = {}) {
   return { width, height, black }
 }
 
+/** 좌우의 빈 부분을 잘라 내고 양쪽에 side 점만큼 여백을 둔다. */
+export function withSideMargin(bitmap, side) {
+  const { width, height, black } = bitmap, hasInk = x => { for (let y = 0; y < height; y++) if (black[y * width + x]) return true; return false }
+  let left = 0, right = width - 1
+  while (left <= right && !hasInk(left)) left++
+  if (left > right) return bitmap // 빈 라벨
+  while (!hasInk(right)) right--
+  const w = right - left + 1 + 2 * side, out = new Uint8Array(w * height)
+  if (w > MAX_DOTS) throw tooLong(w)
+  for (let y = 0; y < height; y++) out.set(black.subarray(y * width + left, y * width + right + 1), y * w + side)
+  return { width: w, height, black: out }
+}
+
 /** 화면에 보여 줄 때 테이프 색과 글자색을 입힌다. */
 export function paint(canvas, bitmap, paper, ink) {
   canvas.width = bitmap.width; canvas.height = bitmap.height

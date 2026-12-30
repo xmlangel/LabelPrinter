@@ -20,6 +20,7 @@ textarea { resize: vertical }
 #output { display: grid; grid-template-columns: 1fr 90px; gap: 0 10px; padding: 14px; border-top: 1px solid var(--line) }
 .wide { grid-column: 1 / -1 }
 #output .check { margin-bottom: 2px }
+#tplMargin { padding-top: 12px; border-top: 1px solid var(--line) }
 .hint { margin: 0 0 12px; color: var(--sub); font-size: 12px }
 #print { padding: 10px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600 }
 #print:disabled { background: #a9b5b9 }

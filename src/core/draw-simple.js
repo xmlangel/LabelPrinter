@@ -6,7 +6,7 @@ import { DPI } from './tape.js'
 
 export const DEFAULT_STYLE = { font: '', isBold: true, scale: 1, align: 'center', marginMM: 2 }
 const MAX_LINES = 5, GAP = 0.12, SAMPLE = '힣꿇Ågj|' // 줄마다 크기가 달라지지 않도록 기준 글자로 높이를 잰다
-const dots = mm => Math.round((mm / 25.4) * DPI)
+export const dots = mm => Math.round((mm / 25.4) * DPI)
 
 export function drawSimple(content, style, tape) {
   const margin = dots(style.marginMM)
