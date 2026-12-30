@@ -30,9 +30,9 @@ export function rasterJob(image, tape, mediaType, { isPrecut = true, page = 0, i
   return Uint8Array.from(out)
 }
 
-const BLANK_DOTS = 8 // 약 1mm
+const BLANK_DOTS = 180 // 헤드와 칼 사이(문서 2.3.3 의 172점, 24.3mm)보다 조금 길어야 라벨 끝이 칼까지 간다
 /**
  * 안에 남은 라벨을 내보내 자른다. 문서에 자르기만 하는 명령이 없고, 그림 없이 내보내기(0x1a)만 보내면 PT-P700 이 받지 않는다(2026-12-31 실물).
- * 그래서 빈 라벨을 짧게 이어 찍고 끝을 자른다. 앞을 자르면 빈 조각이 따로 나오므로 남은 라벨 끝에 붙여 내보낸다.
+ * 그래서 빈 라벨을 이어 찍으며 그 앞을 자르고, 빈 라벨은 안에 남긴다. 끝까지 내보내면 빈 조각이 따로 나온다(2026-12-31 실물).
  */
-export const cutJob = (tape, mediaType) => rasterJob({ width: BLANK_DOTS, height: tape.dots, black: new Uint8Array(BLANK_DOTS * tape.dots) }, tape, mediaType, { isPrecut: false })
+export const cutJob = (tape, mediaType) => rasterJob({ width: BLANK_DOTS, height: tape.dots, black: new Uint8Array(BLANK_DOTS * tape.dots) }, tape, mediaType, { isHeld: true })
