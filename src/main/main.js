@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, session, shell } from 'electron'
+import { readFileSync, writeFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -20,9 +21,12 @@ app.on('second-instance', showWindow) // 이미 켜져 있으면 그 창을 앞�
 const library = new Library(path.join(app.getPath('userData'), 'library'), path.join(app.getPath('userData'), 'lbx'), path.join(root, 'assets/templates'))
 const saved = new Saved(path.join(app.getPath('userData'), 'saved'))
 const isFake = Boolean(process.env.GGULBAM_FAKE_PRINTER) && !app.isPackaged // 개발용: 인쇄하지 않고 장마다 몇 초씩 기다리기만 한다
+/** 프린터 안에 남긴 라벨을 앱을 다시 켜도 기억한다. */
+const heldFile = path.join(app.getPath('userData'), 'held.json')
+function readHeld() { try { return findTape(JSON.parse(readFileSync(heldFile, 'utf8')))?.mm ?? null } catch { return null } }
 const printer = isFake ? fakePrinter(Number(process.env.GGULBAM_FAKE_PRINTER)) : new Printer(async () => process.platform === 'win32'
   ? (await import('./usb-win.js')).openWindows()
-  : (await import('./usb-mac.js')).openMac())
+  : (await import('./usb-mac.js')).openMac(), { heldMM: readHeld(), onHeld: mm => { try { writeFileSync(heldFile, JSON.stringify(mm)) } catch (e) { console.error(e) } } })
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 

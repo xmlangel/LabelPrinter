@@ -120,6 +120,18 @@ test('남은 라벨을 꺼내면 그림 없이 내보내기만 하고, 답이 �
   await assert.rejects(c.p.cut(), code('printer')); assert.equal(c.t.written.length, 1)
 })
 
+test('남은 라벨을 앱을 다시 켜도 기억하고, 인쇄에 실패해도 잊지 않으며, 테이프를 바꾸면 지운다', async () => {
+  const saved = [], start = (heldMM, ...ts) => new Printer(async () => ts.shift(), { statusMs: 200, printMs: 300, heldMM, onHeld: mm => saved.push(mm) })
+  await start(null, fake([reply(), ...done()])).print(label(), t18, { isHeld: true }); assert.deepEqual(saved, [18])
+  const job = fake([reply(), ...done()]), p = start(18, fake([reply()]), fake([reply()]), job)
+  await p.status(); assert.equal(p.hasHeld, true)
+  await assert.rejects(p.print(label(), t18, { isPrecut: false }), code('unconfirmed')); assert.equal(p.hasHeld, true)
+  await p.print(label(), t18, { isPrecut: false }); assert.equal(p.hasHeld, false); assert.equal(parts(job.written[1])[1], 0x40)
+  const q = start(18, fake([reply({ mm: 0 })]), fake([reply({ mm: 12 })]))
+  await q.status(); assert.equal(q.hasHeld, true); await q.status(); assert.equal(q.hasHeld, false) // 뚜껑만 연 것은 바꾼 것이 아니다
+  assert.deepEqual(saved, [18, null, null])
+})
+
 test('수신 대기 알림이 없거나 오류가 나면 다음 장을 보내지 않는다', async () => {
   const t = fake([reply(), reply({ type: 1 })])
   await assert.rejects(printer(t).print(label(), t18, { copies: 2 }), code('unconfirmed')); assert.equal(t.written.length, 2)

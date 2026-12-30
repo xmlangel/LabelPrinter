@@ -12,11 +12,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
  * 맥과 윈도우는 open 만 다르다.
  */
 export class Printer {
-  #open; #statusMs; #printMs; #cutMs; #queue = Promise.resolve(); #hasHeld = false
+  #open; #statusMs; #printMs; #cutMs; #queue = Promise.resolve(); #heldMM; #onHeld
 
-  constructor(open, { statusMs = 3000, printMs = 30000, cutMs = 6000 } = {}) { this.#open = open; this.#cutMs = cutMs; this.#statusMs = statusMs; this.#printMs = printMs }
+  constructor(open, { statusMs = 3000, printMs = 30000, cutMs = 6000, heldMM = null, onHeld = () => {} } = {}) { this.#heldMM = heldMM; this.#onHeld = onHeld; this.#open = open; this.#cutMs = cutMs; this.#statusMs = statusMs; this.#printMs = printMs }
 
-  status() { return this.#exclusive(t => this.#query(t)) }
+  status() {
+    return this.#exclusive(async t => {
+      const st = await this.#query(t)
+      if (this.hasHeld && st.tapeMM && st.tapeMM !== this.#heldMM) this.#hold(null) // 테이프를 바꿨으면 남아 있던 라벨도 빠졌다
+      return st
+    })
+  }
 
   /** 상태를 확인하고 copies 장을 이어서 인쇄한다. 이어서 인쇄하면 앞쪽 빈 테이프가 첫 장에만 나온다. 실패해도 다시 보내지 않는다(중복 인쇄 방지).
    * isHeld 이면 마지막 장이 프린터 안에 남고, 다음 인쇄가 그 뒤를 잘라 내보낸다. */
@@ -32,8 +38,8 @@ export class Printer {
       if (st.hasError) throw fail('printer', `프린터 오류: ${st.errors.join(', ')}`)
       if (!findTape(st.tapeMM)) throw fail('unsupportedTape', st.tapeMM ? `${st.tapeMM}mm 테이프는 지원하지 않습니다.` : '테이프가 없습니다.')
       if (st.tapeMM !== tape.mm) throw fail('tapeMismatch', `${tape.name} 라벨인데 ${findTape(st.tapeMM).name} 테이프가 끼워져 있습니다.`)
-      const isCut = isPrecut || this.#hasHeld // 안에 남은 라벨과 붙어 나오지 않게 한다
-      this.#hasHeld = isHeld
+      const isCut = isPrecut || this.hasHeld // 안에 남은 라벨과 붙어 나오지 않게 한다
+      if (isHeld) this.#hold(tape.mm) // 도중에 실패해도 남아 있을 수 있으므로 먼저 적는다
       for (let page = 0; page < copies; page++) {
         const isLast = page === copies - 1
         try {
@@ -44,11 +50,13 @@ export class Printer {
           throw copies > 1 ? fail(e.code, `${copies}장 중 ${page + 1}번째에서 멈췄습니다. 나온 라벨 수를 확인하세요. ${e.message}`) : e
         }
       }
+      if (!isHeld) this.#hold(null)
     })
   }
 
-  /** 이 앱이 남긴 라벨이 프린터 안에 있는지. 프린터의 버튼으로 꺼낸 것은 알 수 없다. */
-  get hasHeld() { return this.#hasHeld }
+  /** 이 앱이 남긴 라벨이 프린터 안에 있는지. 프린터의 버튼으로 꺼낸 것은 알 수 없다. heldMM 은 그 테이프 폭이고, 바뀔 때마다 onHeld 로 알려 앱을 다시 켜도 기억하게 한다. */
+  get hasHeld() { return this.#heldMM !== null }
+  #hold(mm) { if (mm !== this.#heldMM) { this.#heldMM = mm; this.#onHeld(mm) } }
 
   /** 안에 남은 라벨을 내보내 자른다. */
   cut() {
@@ -58,7 +66,7 @@ export class Printer {
       try { await t.write(CUT); await this.#waitForPrint(t, true, this.#cutMs) } catch (e) {
         throw e.code === 'printer' ? e : fail('uncut', '프린터가 답하지 않았습니다. 라벨이 나왔는지 확인하고, 안 나왔으면 프린터의 자르기(Feed & Cut) 버튼을 누르세요.')
       }
-      this.#hasHeld = false
+      this.#hold(null)
     })
   }
 

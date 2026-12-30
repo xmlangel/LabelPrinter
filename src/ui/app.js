@@ -21,7 +21,7 @@ const FULL = 96 / DPI // 배율 100%
 const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}
-let status = null, statusError = '', lastTape = null, label = null, isSent = false, isCutting = false, message = ''
+let status = null, statusError = '', lastTape = null, label = null, isSent = false, isCutting = false, hasHeld = false, message = ''
 const HELD = '인쇄했습니다. 마지막 라벨은 프린터 안에 남아 있습니다.'
 const CANCELED = '인쇄를 취소했습니다.'
 let printError = '', myCuts = 0 // 보낸 라벨이 실패한 까닭은 다음 라벨을 만드는 동안에도 남긴다. myCuts 는 직접 취소해 답을 기다리는 수
@@ -71,7 +71,6 @@ function redraw() {
   $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
-  $('heldHint').hidden = !$('held').checked
   let error = ''
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
   $('label').hidden = !label; $('view').classList.toggle('off', !label)
@@ -707,7 +706,9 @@ function updatePrint() {
   if (status || statusError) showStatus()
   const isOther = status && status.tapeMM !== tape().mm
   $('save').disabled = !label
-  $('cut').hidden = !$('held').checked && !status?.hasHeld // 앱을 다시 켜면 남은 라벨이 있는지 알 수 없으므로 켜 둔 동안에는 늘 보여 준다
+  if (status) hasHeld = status.hasHeld // 잠깐 상태를 못 읽어도 버튼이 사라지지 않게 한다
+  $('cut').hidden = !hasHeld; $('heldHint').hidden = !hasHeld && !$('held').checked
+  setText($('heldHint'), hasHeld ? '지금 프린터 안에 라벨이 남아 있습니다. 다음 라벨을 인쇄하거나 아래 버튼을 누르면 나옵니다. 테이프를 바꾸기 전에는 먼저 꺼내세요.' : '마지막 라벨은 프린터 안에 남았다가 다음 라벨을 인쇄할 때 나옵니다.')
   $('cut').disabled = isCutting || isSent || jobs.length > 0 || !status || status.hasError
   $('cut').textContent = isCutting ? '꺼내는 중' : '남은 라벨 꺼내기'
   $('print').disabled = isSent || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
@@ -722,6 +723,7 @@ $('print').onclick = async () => {
   const title = titleOf(), isHeld = $('held').checked
   try {
     await api.print(label, tape().mm, { isPrecut: $('precut').checked, isHeld, copies: Number($('copies').value), title })
+    if (status) status = { ...status, hasHeld: isHeld }
     if (isHeld) message = notice = HELD
   } catch (e) {
     if (e.code === 'canceled' && myCuts > 0) { myCuts--; message = notice = CANCELED } else printError = title ? `「${title.slice(0, 20)}」 ${e.message}` : e.message
