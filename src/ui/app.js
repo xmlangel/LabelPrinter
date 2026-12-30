@@ -1,5 +1,5 @@
 import { paint, withSideMargin } from '../core/canvas.js'
-import { DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
+import { CLIP, DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
 import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
@@ -15,7 +15,7 @@ const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}, image = null
 let status = null, statusError = '', lastTape = null, label = null, isPrinting = false, message = ''
-let clips = [], art = null // art: 글자와 함께 넣는 그림 { image, name, key }
+let clips = [], arts = [] // arts: 글자와 함께 넣는 그림 [{ image, name, side, isPhoto }]
 let zoom = null, shownZoom = FULL // zoom 이 null 이면 페이지 맞춤
 
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text })
@@ -39,11 +39,13 @@ function makeLabel() {
     return $('ownMargin').checked ? withSideMargin(drawn, dots(Number($('tplSide').value))) : drawn
   }
   if (mode === 'image' && !image) return null
-  const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value), artSide: $('artSide').value, artScale: $('artScale').value / 100 }
-  return drawSimple({ type: mode, text: $(mode === 'image' ? 'text' : mode).value, caption: $('caption').value, image, art: art?.image, isPhoto: art && !art.key }, style, tape())
+  const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value), artScale: $('artScale').value / 100 }
+  const typed = mode === 'text' ? readText() : { text: $(mode).value }
+  return drawSimple({ type: mode, ...typed, caption: $('caption').value, image, arts }, style, tape())
 }
 
 function redraw() {
+  $('artSet').hidden = !arts.length && !$('text').querySelector('img')
   $('scaleOut').value = `${$('scale').value}%`; $('artScaleOut').value = `${$('artScale').value}%`; $('marginOut').value = `${$('margin').value}mm`
   $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
@@ -280,42 +282,95 @@ function addClips() {
       return h
     }
     const b = document.createElement('button'), pic = document.createElement('span')
-    b.title = clip.name; b.setAttribute('aria-label', `클립아트 ${clip.name}`); b.dataset.key = clip.key; b.setAttribute('aria-pressed', art?.key === clip.key)
+    b.title = clip.name; b.setAttribute('aria-label', `클립아트 ${clip.name}`); b.dataset.key = clip.key
     pic.className = 'pic'
     if (clip.file) pic.append(Object.assign(new Image(), { src: clipThumb(clip), loading: 'lazy', alt: '' }))
     else { pic.style.fontFamily = `"${clip.font}"`; pic.textContent = String.fromCodePoint(clip.code) }
-    b.append(pic); b.onclick = () => art?.key === clip.key ? setArt(null) : pickClip(clip)
+    b.append(pic); b.onclick = () => addArt(() => clipImage(clip), { name: clip.font ? '클립아트' : clip.name })
     return b
   }))
 }
 
-let picking = 0
-async function pickClip(clip) {
-  const turn = ++picking
-  message = ''
-  try {
-    const image = await trimmed(await clipImage(clip))
-    if (turn === picking) setArt({ image, key: clip.key, name: clip.font ? '클립아트' : clip.name })
-  } catch (e) { message = e.message; redraw() }
+const SIDES = { left: '왼쪽', right: '오른쪽', both: '양쪽' }
+let adding = Promise.resolve() // 빠르게 여러 개를 눌러도 누른 차례대로 넣는다
+
+function addArt(open, info) {
+  adding = adding.then(async () => {
+    message = ''
+    const side = $('artPlace').value
+    try {
+      const art = { ...info, side, image: await trimmed(await open()) }
+      if (side === 'inline') insertArt(art); else setArts([...arts, art])
+    } catch (e) { message = e.message; redraw() }
+  })
+  return adding
 }
 
-function setArt(next) {
-  picking++; art = next
-  $('artName').textContent = art ? art.name : '클립아트를 오른쪽 목록에서 고르면 글자와 함께 들어갑니다.'
-  $('artPic').hidden = $('artOff').hidden = $('artSet').hidden = !art
-  if (art) { $('artPic').width = art.image.width; $('artPic').height = art.image.height; $('artPic').getContext('2d').drawImage(art.image, 0, 0) }
-  for (const b of $('clipGrid').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.key === art?.key)
+const inlineArts = new Map() // 글자 칸의 그림 번호와 실제 그림
+let caret = null // 글자 칸에서 마지막으로 있던 커서
+document.addEventListener('selectionchange', () => {
+  const s = getSelection()
+  if (s.rangeCount && $('text').contains(s.getRangeAt(0).commonAncestorContainer)) caret = s.getRangeAt(0).cloneRange()
+})
+
+/** 글자 칸의 커서 자리에 그림을 넣고, 커서를 그 뒤로 옮긴다. */
+function insertArt(art) {
+  const box = $('text'), pic = document.createElement('canvas'), id = String(inlineArts.size)
+  pic.width = art.image.width; pic.height = art.image.height; pic.getContext('2d').drawImage(art.image, 0, 0)
+  const img = Object.assign(new Image(), { src: pic.toDataURL(), alt: art.name, title: art.name })
+  img.dataset.art = id; inlineArts.set(id, art)
+  const range = caret && box.contains(caret.commonAncestorContainer) ? caret : document.createRange()
+  if (range !== caret) { range.selectNodeContents(box); range.collapse(false) }
+  box.focus()
+  const s = getSelection(); s.removeAllRanges(); s.addRange(range)
+  document.execCommand('insertHTML', false, img.outerHTML) // 실행 취소가 되도록 편집 명령으로 넣는다
   redraw()
 }
 
-$('artOff').onclick = () => setArt(null)
+// 글자 칸에는 글자와 그림만 둔다
+const typeText = text => document.execCommand('insertHTML', false, text.replace(/\r\n?/g, '\n').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('\n', '<br>'))
+$('text').addEventListener('beforeinput', e => {
+  if (e.inputType.startsWith('format')) e.preventDefault()
+})
+$('text').addEventListener('paste', e => { e.preventDefault(); typeText(e.clipboardData.getData('text/plain')) })
+$('text').addEventListener('drop', e => e.preventDefault())
+
+/** 글자 칸의 내용. 그림 자리는 CLIP 글자로 바꾼다. */
+function readText() {
+  const inline = []
+  const read = node => [...node.childNodes].map(n => {
+    if (n.nodeType === Node.TEXT_NODE) return n.data.replaceAll(CLIP, '').replaceAll('\u00a0', ' ')
+    if (n.nodeName === 'BR') return node !== $('text') && !n.nextSibling ? '' : '\n' // 빈 줄의 <br> 은 줄 상자가 이미 센다
+    if (n.nodeName === 'IMG') { const art = inlineArts.get(n.dataset.art); if (art) inline.push(art); return art ? CLIP : '' }
+    return `\n${read(n)}`
+  }).join('')
+  return { text: read($('text')), inline }
+}
+
+function setArts(next) {
+  arts = next
+  $('artList').replaceChildren(...arts.map((a, i) => {
+    const row = document.createElement('li'), pic = document.createElement('canvas'), name = document.createElement('span'), side = document.createElement('select')
+    pic.width = a.image.width; pic.height = a.image.height; pic.getContext('2d').drawImage(a.image, 0, 0)
+    name.textContent = name.title = a.name
+    side.setAttribute('aria-label', `${a.name} 자리`)
+    side.append(...Object.entries(SIDES).map(([k, v]) => option(k, v))); side.value = a.side
+    side.onchange = () => setArts(arts.map((x, k) => k === i ? { ...x, side: side.value } : x))
+    const button = (text, label, onclick) => { const b = Object.assign(document.createElement('button'), { textContent: text, title: label, onclick }); b.setAttribute('aria-label', `${a.name} ${label}`); return b }
+    const up = button('↑', '앞으로 옮기기', () => setArts([...arts.slice(0, i - 1), a, arts[i - 1], ...arts.slice(i + 1)]))
+    up.disabled = i === 0
+    row.append(pic, name, side, up, button('×', '빼기', () => setArts(arts.filter((_, k) => k !== i))))
+    return row
+  }))
+  redraw()
+}
+
+$('artOff').onclick = () => { $('text').querySelectorAll('img').forEach(e => e.remove()); setArts([]) }
 $('artFile').onclick = () => $('artInput').click()
 $('artInput').onchange = async () => {
-  const file = $('artInput').files[0]
+  const files = [...$('artInput').files]
   $('artInput').value = '' // 같은 파일을 다시 골라도 바뀐 것으로 본다
-  if (!file) return
-  message = ''
-  try { setArt({ image: await trimmed(await createImageBitmap(file)), key: null, name: file.name }) } catch { message = '열 수 없는 이미지입니다.'; redraw() }
+  for (const file of files) addArt(() => createImageBitmap(file).catch(() => { throw new Error(`열 수 없는 이미지입니다: ${file.name}`) }), { name: file.name, isPhoto: true })
 }
 
 // 프린터
@@ -357,7 +412,7 @@ $('tape').value = $('width').value = 18
 $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
 for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode) }
-for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artSide', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
+for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
 $('image').onchange = async () => {
   message = ''
   try { image = $('image').files[0] ? await createImageBitmap($('image').files[0]) : null } catch { image = null; message = '열 수 없는 이미지입니다.' }
@@ -373,6 +428,6 @@ $('width').onchange = $('category').onchange = $('search').oninput = showItems
 new ResizeObserver(() => { redraw(); moreClips() }).observe(document.querySelector('main'))
 new ResizeObserver(moreClips).observe($('clipGrid'))
 setMode('template')
-setArt(null)
+setArts([])
 loadLibrary().catch(e => { message = e.message; redraw() })
 poll()

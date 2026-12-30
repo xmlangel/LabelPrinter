@@ -62,13 +62,20 @@ main.solo #stage { flex: 1; max-height: none }
 #clipGrid .pic { font-size: 40px; line-height: 1; color: var(--text) }
 #clipGrid img { outline: 0; height: 100% }
 #artBox { margin-bottom: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 6px }
-#artRow { display: flex; align-items: center; gap: 8px; color: var(--sub) }
-#artPic { width: 36px; height: 36px; object-fit: contain }
-#artName { flex: 1; min-width: 0; overflow-wrap: anywhere }
-#artOff { padding: 4px 10px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
-#artSet { margin-top: 10px } #artSet label:last-child { margin-bottom: 0 }
+#artHint { margin: 0; color: var(--sub); font-size: 12px }
+#artList { margin: 0; padding: 0; list-style: none }
+#artList li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line) }
+#artList canvas { flex: none; width: 32px; height: 32px; object-fit: contain }
+#artList span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub) }
+#artList select { flex: none; width: 76px; margin: 0; padding: 4px }
+#artList button, #artOff { flex: none; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
+#artList button:disabled { color: #a9b5b9 }
+#artSet { margin-top: 10px }
 #clipBody { flex: 1; min-height: 0; display: flex; gap: 12px }
 #clipIndex { flex: none; width: 150px; display: block; overflow: auto; padding: 0; border: 0 }
 #clipIndex button { display: block; width: 100%; padding: 4px 8px; border: 0; border-radius: 4px; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 12px }
 #clipIndex button[aria-current=true] { background: var(--accent); color: #fff; font-weight: 600 }
 #clipHead { margin-bottom: 6px }
+#text { min-height: 92px; max-height: 220px; overflow: auto; margin: 4px 0 12px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; user-select: text }
+#text img { height: 1.5em; margin: 0 2px; vertical-align: middle }
+.cap { color: var(--sub) }
