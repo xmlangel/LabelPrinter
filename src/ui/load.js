@@ -3,8 +3,8 @@ import { builtIn } from './art.js'
 import { fontsOf } from '../core/draw-template.js'
 import { parseLbx } from '../core/lbx.js'
 
-const OPEN = 'app://local/assets/templates/' // 기본 템플릿
-const at = p => 'app://local/library/' + p.split('/').map(encodeURIComponent).join('/')
+const OPEN = '/assets/templates/' // 기본 템플릿
+const at = p => '/library/' + p.split('/').map(encodeURIComponent).join('/')
 const loadedFonts = new Map()
 
 /** 앱 데이터 폴더에 있는 글꼴을 이름만 등록한다. 파일은 처음 쓸 때 읽는다. */

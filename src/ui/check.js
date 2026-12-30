@@ -22,7 +22,7 @@ function similarity(a, b, r) {
 }
 
 async function reference(item) {
-  const img = await createImageBitmap(await (await fetch(isMine ? `app://local/.workspace/mine/${encodeURIComponent(item.name)}.png` : thumbnail(item))).blob())
+  const img = await createImageBitmap(await (await fetch(isMine ? `/.workspace/mine/${encodeURIComponent(item.name)}.png` : thumbnail(item))).blob())
   const c = new OffscreenCanvas(img.width, img.height), ctx = c.getContext('2d')
   ctx.drawImage(img, 0, 0)
   const d = ctx.getImageData(0, 0, img.width, img.height).data

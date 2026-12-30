@@ -1,0 +1,27 @@
+// 앱 창에서는 preload 가 준 기능을, 브라우저로 접속했을 때는 같은 이름의 기능을 웹 요청으로 쓴다.
+import { fail } from '../core/errors.js'
+
+export const isWeb = !window.ggulbam
+
+async function call(name, body, query = '') {
+  let r
+  try { r = await fetch(`/api/${name}${query}`, { method: 'POST', body }) } catch {
+    throw name === 'print' ? fail('unconfirmed') : fail('offline', '앱에 연결할 수 없습니다. 컴퓨터에서 앱과 웹 접속이 켜져 있는지 확인하세요.')
+  }
+  if (r.status === 401) { location.href = '/'; throw fail('login', '접속 번호를 다시 넣으세요.') }
+  const { value, error } = await r.json()
+  if (error) throw fail(error.code, error.message)
+  return value
+}
+
+const web = {
+  print: ({ width, height, black }, tape, { isPrecut, copies }) => {
+    const job = [...crypto.getRandomValues(new Uint32Array(4))].join('-')
+    return call('print', black, `?${new URLSearchParams({ job, width, height, tape, precut: isPrecut, copies })}`)
+  },
+  templateFile: async () => '', // 파일 위치는 앱에서만 쓸모가 있다
+  openHome: async () => { window.open('https://github.com/xmlangel/LabelPrinter/wiki', '_blank', 'noopener') }
+}
+for (const name of ['version', 'status', 'library', 'savedList', 'savedRead', 'savedWrite', 'savedTrash']) web[name] = (...args) => call(name, JSON.stringify(args))
+
+export const api = window.ggulbam ?? web

@@ -1,10 +1,11 @@
 // 클립아트와 테두리. 오픈소스 클립아트는 앱에 들어 있고(assets/clips), P-touch 의 것은 예전에 가져온 컴퓨터에만 있다. 글꼴로 된 클립아트는 글자로 그린다.
 import { drawFrame, drawnFrame } from '../core/frames.js'
+import { isWeb } from './api.js'
 
-const OPEN = 'app://local/assets/clips/'
+const OPEN = '/assets/clips/'
 const OPEN_FONTS = { 'Label Noto Emoji': ['NotoEmoji.ttf', '300 700'], 'Label Material Icons': ['materialdesignicons.woff2', '400'] }
 for (const [family, [file, weight]] of Object.entries(OPEN_FONTS)) document.fonts.add(new FontFace(family, `url("${OPEN}${file}")`, { weight }))
-const at = p => 'app://local/library/' + p.split('/').map(encodeURIComponent).join('/')
+const at = p => '/library/' + p.split('/').map(encodeURIComponent).join('/')
 const RATIOS = [1, 1.3, 1.7, 2.2, 2.8, 8], PX = 5 // P-touch 테두리 견본의 비율. PX: 그림의 1pt
 const FONT_BOX = 512, ASCENT = 0.811 // 글꼴의 기준선 위 높이
 
@@ -96,9 +97,9 @@ export async function builtIn(o) {
 
 /** 고를 수 있는 클립아트. [{ title, clips }] */
 export async function clipList() {
-  const [open, ptouch] = await Promise.all([`${OPEN}clips.json`, at('clips.json')].map(async url => {
+  const lists = await Promise.all([`${OPEN}clips.json`, ...(isWeb ? [] : [at('clips.json')])].map(async url => {
     const r = await fetch(url).catch(() => null)
     return r?.ok ? r.json() : []
   }))
-  return [...open, ...ptouch]
+  return lists.flat()
 }

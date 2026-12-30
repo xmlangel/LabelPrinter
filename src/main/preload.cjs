@@ -3,6 +3,12 @@ const { contextBridge, ipcRenderer } = require('electron')
 const call = (name, ...args) => ipcRenderer.invoke(name, ...args).then(r => { if (r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code }); return r.value })
 contextBridge.exposeInMainWorld('ggulbam', {
   platform: process.platform,
+  version: () => call('version'),
+  webState: () => call('webState'),
+  webSet: isOn => call('webSet', isOn),
+  webPort: port => call('webPort', port),
+  webRenew: () => call('webRenew'),
+  copyText: text => call('copyText', text),
   status: () => call('status'),
   print: (image, tapeMM, options) => call('print', image, tapeMM, options),
   library: () => call('library'),

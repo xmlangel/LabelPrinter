@@ -1,0 +1,189 @@
+// 같은 네트워크의 휴대폰과 다른 PC 가 브라우저로 접속하는 서버. 화면은 앱과 같은 파일을 쓴다.
+import crypto from 'node:crypto'
+import fs from 'node:fs/promises'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { fail } from '../core/errors.js'
+
+const PORT = 9090, CODE = '123456' // 처음 접속 번호. 앱에서 무작위 번호로 바꿀 수 있다
+const BLOCKED = [1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080] // 브라우저가 접속을 막는 포트
+const COOKIE = 'labelprinter', KEEP_DAYS = 180
+const MAX_BODY = 32 * 1024 * 1024
+const MAX_WRONG = 10, LOCK_MS = 60000 // 접속 번호를 이만큼 틀리면 잠시 막는다
+const PAGE = '/src/ui/index.html'
+const OPEN = ['/src/ui/', '/src/core/', '/assets/', '/node_modules/bwip-js/dist/', '/node_modules/roughjs/bundled/']
+const MINE = /^\/library\/items\/my-[0-9a-f]+\/[\w.]+$/ // 직접 추가한 템플릿만 준다. P-touch 에서 가져온 자료는 이 컴퓨터에서만 쓴다
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', xml: 'text/xml; charset=utf-8', txt: 'text/plain; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', bmp: 'image/bmp', ttf: 'font/ttf', woff2: 'font/woff2' }
+
+const isSame = (a, b) => { const [x, y] = [a, b].map(s => crypto.createHash('sha256').update(String(s)).digest()); return crypto.timingSafeEqual(x, y) }
+const isPort = n => Number.isInteger(n) && n >= 1024 && n <= 65535 && !BLOCKED.includes(n)
+// token 은 접속한 기기의 쿠키에 넣는 값이다. 처음 번호가 모두 같아도 이 값은 설치마다 달라야 한다
+const newKeys = code => ({ code, token: crypto.randomBytes(24).toString('hex') })
+const randomCode = () => { const c = String(crypto.randomInt(1e6)).padStart(6, '0'); return c === CODE ? randomCode() : c }
+
+/** 다른 기기에서 쓸 수 있는 이 컴퓨터의 IPv4 주소. 공유기에서 받은 주소를 먼저 준다. */
+export function addresses(nets = os.networkInterfaces()) {
+  const rank = ip => [/^192\.168\./, /^10\./, /^172\.(1[6-9]|2\d|3[01])\./].findIndex(r => r.test(ip)) >>> 0 // 해당하지 않으면 맨 뒤
+  return Object.values(nets).flat().filter(n => n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.')).map(n => n.address).sort((a, b) => rank(a) - rank(b))
+}
+
+const loginPage = note => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Label Printer</title>
+<style>body{margin:0;min-height:90vh;display:grid;place-items:center;font:16px/24px system-ui,sans-serif;color:#1d2529;background:#eceff1}form{width:280px;padding:24px;border-radius:8px;background:#fff}h1{margin:0 0 8px;font-size:18px}p{margin:0 0 12px;word-break:keep-all;color:#5d6a71;font-size:14px}.bad{color:#b3261e}input,button{box-sizing:border-box;width:100%;height:44px;border-radius:5px;font:inherit}input{border:1px solid #87939a;text-align:center;font-size:22px;letter-spacing:4px}button{margin-top:12px;border:0;background:#12615a;color:#fff;font-weight:600}</style>
+<form method="post" action="/login"><h1>Label Printer</h1><p>앱의 「웹 접속」 창에 있는 접속 번호 6자리를 넣으세요.</p>${note ? `<p class="bad" role="alert">${note}</p>` : ''}<input name="code" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="접속 번호" required autofocus><button>접속</button></form></html>`
+
+async function readBody(req) {
+  const parts = []
+  let size = 0
+  for await (const part of req) {
+    if ((size += part.length) > MAX_BODY) throw fail('badInput', '보낸 내용이 너무 큽니다.')
+    parts.push(part)
+  }
+  return Buffer.concat(parts)
+}
+
+export class Web {
+  #server = null; #keys = newKeys(CODE); #isOn = false; #error = ''; #wrong = 0; #lockedUntil = 0
+  #jobs = new Map(); #turn = Promise.resolve()
+
+  /** actions: 화면이 부를 수 있는 일. 여기에 없는 이름은 받지 않는다. */
+  constructor({ root, libraryDir, file, actions, port = PORT }) { Object.assign(this, { root, libraryDir, file, actions, port }) }
+
+  /** 앱을 켤 때 부른다. 전에 켜 두었으면 다시 켠다. */
+  start() {
+    return this.#inTurn(async () => {
+      try {
+        const { isOn, port, code, token } = JSON.parse(await fs.readFile(this.file, 'utf8'))
+        if (isPort(port)) this.port = port
+        if (/^\d{6}$/.test(code) && /^[0-9a-f]{48}$/.test(token)) { this.#keys = { code, token }; this.#isOn = isOn === true }
+      } catch { /* 처음 켰거나 읽을 수 없으면 꺼진 상태로 시작한다 */ }
+      if (this.#isOn) await this.#listen()
+      return this.state()
+    })
+  }
+
+  state() {
+    const port = this.#server?.address()?.port
+    return { isOn: this.#isOn, isRunning: Boolean(port), error: this.#error, port: this.port, code: this.#keys.code, isDefaultCode: this.#keys.code === CODE, urls: port ? addresses().map(ip => `http://${ip}:${port}/`) : [] }
+  }
+
+  set(isOn) {
+    return this.#inTurn(async () => {
+      this.#isOn = isOn === true
+      if (!this.#isOn) this.#close(); else if (!this.#server) await this.#listen()
+      await this.#save()
+      return this.state()
+    })
+  }
+
+  /** 포트를 바꾼다. 켜져 있으면 새 포트로 다시 켠다. */
+  setPort(port) {
+    if (BLOCKED.includes(port)) return Promise.reject(fail('badInput', `${port}번은 브라우저가 막는 포트입니다. 다른 번호를 넣으세요.`))
+    if (!isPort(port)) return Promise.reject(fail('badInput', '포트는 1024～65535 사이의 숫자로 넣으세요.'))
+    return this.#inTurn(async () => {
+      this.port = port
+      this.#close()
+      if (this.#isOn) await this.#listen()
+      await this.#save()
+      return this.state()
+    })
+  }
+
+  /** 접속 번호를 무작위로 바꾼다. 이미 접속한 기기도 새 번호를 넣어야 한다. */
+  renew() {
+    return this.#inTurn(async () => { this.#keys = newKeys(randomCode()); this.#wrong = 0; this.#lockedUntil = 0; await this.#save(); return this.state() })
+  }
+
+  /** 빠르게 켜고 꺼도 차례대로 한다. */
+  #inTurn(work) { const r = this.#turn.then(work); this.#turn = r.catch(() => {}); return r }
+
+  async #save() {
+    await fs.mkdir(path.dirname(this.file), { recursive: true })
+    await fs.writeFile(this.file, JSON.stringify({ isOn: this.#isOn, port: this.port, ...this.#keys }), { mode: 0o600 })
+  }
+
+  #close() { this.#error = ''; this.#server?.close(); this.#server?.closeAllConnections(); this.#server = null }
+
+  async #listen() {
+    this.#error = ''
+    const server = http.createServer((req, res) => this.#answer(req, res).catch(e => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end() }))
+    try {
+      await new Promise((ok, no) => { server.once('error', no); server.listen(this.port, '0.0.0.0', ok) })
+      server.on('error', console.error)
+      this.#server = server
+    } catch (e) { this.#error = e.code === 'EADDRINUSE' ? `${this.port}번 포트를 다른 프로그램이 쓰고 있습니다. 다른 번호를 넣으세요.` : `웹 접속을 켜지 못했습니다: ${e.message}` }
+  }
+
+  async #answer(req, res) {
+    res.setHeader('x-content-type-options', 'nosniff')
+    res.setHeader('x-frame-options', 'DENY')
+    res.setHeader('cache-control', 'no-cache')
+    const send = (status, type, body) => { res.writeHead(status, { 'content-type': TYPES[type] ?? 'application/octet-stream' }); res.end(req.method === 'HEAD' ? undefined : body) }
+    let url, name
+    try { url = new URL(req.url, 'http://local'); name = decodeURIComponent(url.pathname) } catch { return send(400, 'txt', '') }
+    const isPost = req.method === 'POST'
+    if (!isPost && !['GET', 'HEAD'].includes(req.method)) return send(405, 'txt', '')
+    // 다른 웹사이트가 이 앱에 인쇄를 시키지 못하게 한다
+    if (isPost && req.headers.origin !== `http://${req.headers.host}`) return send(403, 'txt', '')
+
+    const code = isPost && name === '/login' ? new URLSearchParams((await readBody(req)).toString()).get('code') ?? '' : !isPost && name === '/' ? url.searchParams.get('code') : null
+    if (code !== null) return this.#login(code, res, send)
+    const cookie = req.headers.cookie?.split(/;\s*/).find(c => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
+    if (!cookie || !isSame(cookie, this.#keys.token)) return name.startsWith('/api/') || name !== '/' && name !== PAGE ? send(401, 'txt', '') : send(200, 'html', loginPage())
+    if (name === '/') { res.writeHead(302, { location: PAGE }); return res.end() }
+    if (isPost) return name.startsWith('/api/') ? this.#call(name.slice(5), url.searchParams, req, send) : send(404, 'txt', '')
+    return this.#file(name, send)
+  }
+
+  #login(code, res, send) {
+    if (Date.now() < this.#lockedUntil) return send(429, 'html', loginPage('번호를 여러 번 틀려 잠시 막았습니다. 1분 뒤에 다시 해 보세요.'))
+    if (!isSame(code.trim(), this.#keys.code)) {
+      if (++this.#wrong >= MAX_WRONG) { this.#wrong = 0; this.#lockedUntil = Date.now() + LOCK_MS }
+      return send(403, 'html', loginPage('접속 번호가 다릅니다.'))
+    }
+    this.#wrong = 0
+    res.writeHead(302, { location: PAGE, 'set-cookie': `${COOKIE}=${this.#keys.token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${KEEP_DAYS * 86400}` })
+    res.end()
+  }
+
+  async #file(name, send) {
+    const isMine = MINE.test(name)
+    if (!isMine && !OPEN.some(p => name.startsWith(p))) return send(404, 'txt', '')
+    const base = path.resolve(isMine ? this.libraryDir : this.root), file = path.resolve(base, '.' + (isMine ? name.slice('/library'.length) : name))
+    // 주소에 .. 를 넣어 허용한 폴더를 벗어나는 것을 막는다
+    if (!(isMine ? [path.join(base, 'items')] : OPEN.map(p => path.join(base, p))).some(d => file.startsWith(path.resolve(d) + path.sep))) return send(403, 'txt', '')
+    const data = await fs.readFile(file).catch(() => null)
+    return data ? send(200, path.extname(file).slice(1).toLowerCase(), data) : send(404, 'txt', '')
+  }
+
+  async #call(name, query, req, send) {
+    const reply = value => send(200, 'json', JSON.stringify(value))
+    try {
+      if (!Object.hasOwn(this.actions, name)) throw fail('badInput', '이 기능은 앱에서만 쓸 수 있습니다.')
+      const body = await readBody(req)
+      return reply({ value: await (name === 'print' ? this.#print(query, body) : this.actions[name](...this.#args(body))) ?? null })
+    } catch (e) {
+      if (e.name !== 'LabelError') console.error(e)
+      return reply({ error: { code: e.code ?? 'unknown', message: e.message } })
+    }
+  }
+
+  #args(body) {
+    let args
+    try { args = JSON.parse(body.toString() || '[]') } catch { /* 아래에서 알린다 */ }
+    if (!Array.isArray(args)) throw fail('badInput', '요청이 올바르지 않습니다.')
+    return args
+  }
+
+  /** 브라우저가 끊긴 요청을 스스로 다시 보낼 때가 있다. 같은 번호의 인쇄는 한 번만 한다. */
+  #print(query, body) {
+    const id = query.get('job')
+    if (!id) throw fail('badInput', '요청이 올바르지 않습니다.')
+    if (!this.#jobs.has(id)) {
+      const image = { width: Number(query.get('width')), height: Number(query.get('height')), black: new Uint8Array(body) }
+      this.#jobs.set(id, Promise.resolve(this.actions.print(image, Number(query.get('tape')), { isPrecut: query.get('precut') !== 'false', copies: Number(query.get('copies')) })))
+      if (this.#jobs.size > 100) this.#jobs.delete(this.#jobs.keys().next().value)
+    }
+    return this.#jobs.get(id)
+  }
+}

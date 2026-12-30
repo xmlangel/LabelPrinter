@@ -3,13 +3,15 @@ import { CLIP, DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
 import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
+import { api, isWeb } from './api.js'
 import { clipImage, clipList, clipText, clipThumb, trimmed } from './art.js'
 import { frameList } from './frames.js'
 import { BARCODES, barcodeHint } from '../core/barcode.js'
 import { packArt, unpackArt } from './keep.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
+import { startWeb } from './web.js'
 
-const $ = id => document.getElementById(id), api = window.ggulbam
+const $ = id => document.getElementById(id)
 const LANGS = { open: '기본 템플릿', mine: '내 템플릿', en: '영어', de: '독일어', es: '스페인어', fr: '프랑스어', it: '이탈리아어', ja: '일본어', pt: '포르투갈어(브라질)', 'pt-PT': '포르투갈어', 'zh-Hans': '중국어' }
 const LEAD_MM = 24 // 헤드와 칼 사이 거리. 앞을 자르지 않으면 라벨 앞에 붙는다.
 const STATUS_MS = 4000
@@ -67,7 +69,7 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
   $('label').hidden = !label; $('view').classList.toggle('off', !label)
   $('empty').hidden = Boolean(label || error)
-  $('empty').textContent = mode === 'saved' ? savedItems.length ? '아래에서 라벨을 고르세요.' : '' : mode === 'text' ? '왼쪽에 글자를 쓰거나 QR, 바코드, 이미지를 넣으세요.' : items.length ? '아래에서 템플릿을 고르세요.' : ''
+  $('empty').textContent = mode === 'saved' ? savedItems.length ? '아래에서 라벨을 고르세요.' : '' : mode === 'text' ? '글자를 쓰거나 QR, 바코드, 이미지를 넣으세요.' : items.length ? '아래에서 템플릿을 고르세요.' : ''
   if (label) {
     const t = tape(), isLoaded = status?.tapeMM === t.mm
     const paper = isLoaded && status.paper?.hex || '#ffffff', ink = isLoaded && status.ink?.hex || '#111111'
@@ -75,7 +77,8 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
     const lead = $('precut').checked ? 0 : (LEAD_MM / 25.4) * DPI
     const edge = Math.max(0, ((parseFloat(t.name) / 25.4) * DPI - t.dots) / 2) // 인쇄할 수 없는 위아래
     if (label.width > MAX_DOTS) error = tooLong(label.width).message
-    const z = shownZoom = zoom ?? Math.min(FIT_MAX, ($('stage').clientWidth - 8) / (label.width + lead))
+    const side = parseFloat(getComputedStyle($('stage')).paddingLeft)
+    const z = shownZoom = zoom ?? Math.min(FIT_MAX, ($('stage').clientWidth - side * 2 - 8) / (label.width + lead))
     $('canvas').style.width = `${label.width * z}px`
     $('label').style.background = paper
     $('label').style.padding = `${edge * z}px 0 ${edge * z}px ${lead * z}px`
@@ -121,7 +124,7 @@ function showItems() {
   const word = $('search').value.trim().toLowerCase(), width = $('width').value
   const shown = items.filter(x => x.lang === $('lang').value && (!$('category').value || x.category === $('category').value) &&
     (!width || String(tapeOf(x)?.mm) === width) && `${x.name} ${x.category}`.toLowerCase().includes(word))
-  $('count').textContent = items.length ? `템플릿 ${shown.length}개` : '템플릿이 없습니다. 「파일 추가」로 .lbx 파일을 넣으세요.'
+  $('count').textContent = items.length ? `템플릿 ${shown.length}개` : '템플릿이 없습니다.'
   $('grid').replaceChildren(...shown.map(item => {
     const b = document.createElement('button'), pic = document.createElement('span'), name = document.createElement('span'), src = thumbnail(item)
     b.title = [item.name, item.category, ownWidth(item)].filter(Boolean).join(' · ')
@@ -164,6 +167,7 @@ async function choose(item, kept) {
     return l
   }))
   if (!loaded.doc.fields.length) $('fields').textContent = '바꿀 글자가 없는 템플릿입니다.'
+  if (!kept && matchMedia('(max-width: 760px)').matches) $('tplName').scrollIntoView({ block: 'center', behavior: 'smooth' }) // 휴대폰에서는 글자 칸이 목록 아래에 있다
   redraw()
 }
 
@@ -666,7 +670,7 @@ $('width').replaceChildren(option('', '모든 폭'), ...TAPES.map(t => option(t.
 $('tape').value = $('width').value = 18
 $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
-for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode) }
+for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode); if (mode === 'saved') report(loadSaved) } // 다른 기기에서 저장한 것도 보여 준다
 for (const id of ['text', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
 for (const b of $('picks').children) b.onclick = () => { pick = b.dataset.pick; showPick(); moreClips(); showWhere() }
 $('framePick').onclick = () => { pick = 'frames'; showPick(); $('frameGrid').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }) }
@@ -678,8 +682,11 @@ $('lang').onchange = fillCategories
 $('clipSearch').oninput = showClips
 $('clipGrid').onscroll = () => { moreClips(); showWhere() }
 $('width').onchange = $('category').onchange = $('search').oninput = showItems
-new ResizeObserver(() => { redraw(); moreClips() }).observe(document.querySelector('main'))
+new ResizeObserver(() => { redraw(); moreClips() }).observe(document.body)
 new ResizeObserver(() => { moreClips(); showWhere() }).observe($('clipGrid'))
+document.body.classList.toggle('web', isWeb)
+startWeb()
+report(async () => { $('version').textContent = `버전 ${await api.version()} · ` })
 setMode('template')
 setArts([])
 setFrame('')

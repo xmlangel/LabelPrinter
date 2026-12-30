@@ -2,7 +2,7 @@
 import rough from 'roughjs'
 import { DRAWN } from '../core/frames.js'
 
-const AT = 'app://local/assets/frames/'
+const AT = '/assets/frames/'
 const sketch = (id, name, n, more, draw) => ({ id: `sketch-${id}`, name, pad: (h, u) => [n * u, n * u, n * u], draw(c, w, h, u) {
   const line = { roughness: h / 90, bowing: 0.6, strokeWidth: u, seed: 7, stroke: '#000', ...more(u) }
   draw(rough.canvas(c.canvas), w, h, 1.6 * u, line)

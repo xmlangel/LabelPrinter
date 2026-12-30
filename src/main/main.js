@@ -7,6 +7,7 @@ import { findTape } from '../core/tape.js'
 import { fail } from '../core/errors.js'
 import { Library } from './library.js'
 import { Saved } from './saved.js'
+import { Web } from './web.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const icon = path.join(root, 'src/icon.png')
@@ -60,12 +61,34 @@ function showWindow() {
   w.focus()
 }
 
-handle('status', () => printer.status())
-handle('print', (image, tapeMM, { isPrecut, copies } = {}) => {
-  const tape = findTape(tapeMM)
-  if (!tape || !(image?.black instanceof Uint8Array)) throw fail('badInput', '인쇄할 라벨이 올바르지 않습니다.')
-  return printer.print(image, tape, { isPrecut: isPrecut !== false, copies })
-})
+// 앱 창과 브라우저가 함께 쓰는 일
+const actions = {
+  version: () => app.getVersion(),
+  status: () => printer.status(),
+  print(image, tapeMM, { isPrecut, copies } = {}) {
+    const tape = findTape(tapeMM)
+    if (!tape || !(image?.black instanceof Uint8Array)) throw fail('badInput', '인쇄할 라벨이 올바르지 않습니다.')
+    return printer.print(image, tape, { isPrecut: isPrecut !== false, copies })
+  },
+  savedList: () => saved.list(),
+  savedRead: name => saved.read(name),
+  savedWrite: (name, data) => saved.write(name, data),
+  savedTrash: name => shell.trashItem(saved.fileOf(name)) // 잘못 지워도 휴지통에서 되살릴 수 있다
+}
+for (const [name, work] of Object.entries(actions)) handle(name, work)
+
+/** P-touch 에서 가져온 자료는 이 컴퓨터에서만 쓰므로 브라우저의 목록에서 뺀다. */
+async function webLibrary() {
+  const { items, failed } = await library.list()
+  return { items: items.filter(x => ['open', 'mine'].includes(x.lang)).map(({ file, ...x }) => x), fonts: [], failed }
+}
+const web = new Web({ root, libraryDir: library.dir, file: path.join(app.getPath('userData'), 'web.json'), actions: { ...actions, library: webLibrary } })
+handle('webState', () => web.state())
+handle('webSet', isOn => web.set(isOn))
+handle('webPort', port => web.setPort(port))
+handle('webRenew', () => web.renew())
+handle('copyText', text => clipboard.writeText(String(text)))
+
 handle('library', () => library.list())
 handle('addTemplate', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'P-touch 템플릿', extensions: ['lbx'] }] })
@@ -76,10 +99,6 @@ handle('copyTemplateFile', async id => clipboard.writeText(await library.fileOf(
 handle('showTemplateFile', async id => shell.showItemInFolder(await library.fileOf(id)))
 handle('openMyFolder', async () => { await library.list(); await shell.openPath(library.myDir) })
 
-handle('savedList', () => saved.list())
-handle('savedRead', name => saved.read(name))
-handle('savedWrite', (name, data) => saved.write(name, data))
-handle('savedTrash', name => shell.trashItem(saved.fileOf(name))) // 잘못 지워도 휴지통에서 되살릴 수 있다
 handle('openHome', () => shell.openExternal('https://github.com/xmlangel/LabelPrinter/wiki'))
 handle('openSavedFolder', async () => { await saved.list(); await shell.openPath(saved.dir) })
 
@@ -92,6 +111,7 @@ app.whenReady().then(async () => {
   if (isCheck) return checkTemplates()
   if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]))
   else Menu.setApplicationMenu(null)
+  await web.start()
   const w = openWindow('index.html')
   if (process.env.GGULBAM_SNAPSHOT && !app.isPackaged) await snapshot(w)
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openWindow('index.html') })
