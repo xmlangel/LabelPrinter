@@ -17,10 +17,10 @@ export const fontsOf = doc => [...new Set(doc.objects.filter(o => o.type === 'te
 
 /** 테이프에 맞춘 흑백 라벨. values 는 { 항목 번호: 바꾼 내용 }. */
 export function drawTemplate(doc, tape, { values = {}, images = {} } = {}) {
-  const own = TAPES.find(t => Math.abs(t.pt - doc.width) < 0.6)
-  // 같은 폭이면 실제 크기로, 다른 폭이면 여백을 뺀 영역이 테이프에 꽉 차게 줄이거나 늘린다
-  const scale = own?.mm === tape.mm ? DPI / 72 : tape.dots / (doc.width - doc.margins[0] - doc.margins[1])
-  const offset = own?.mm === tape.mm ? (doc.width * scale - tape.dots) / 2 : doc.margins[0] * scale
+  const own = TAPES.find(t => Math.abs(t.pt - doc.width) < 0.6), fit = tape.dots / (doc.width - doc.margins[0] - doc.margins[1])
+  // 같은 폭이면 실제 크기로 그리되, 인쇄 영역이 더 넓은 프린터용 템플릿은 잘리지 않게 줄인다. 다른 폭이면 테이프에 꽉 차게 맞춘다
+  const isReal = own?.mm === tape.mm && fit >= DPI / 72, scale = isReal ? DPI / 72 : fit
+  const offset = isReal ? (doc.width * scale - tape.dots) / 2 : doc.margins[0] * scale
   const ctx = newCanvas(Math.max(1, Math.round(doc.length * scale)), tape.dots)
   if (doc.isPortrait) { ctx.translate(0, tape.dots + offset); ctx.rotate(-Math.PI / 2) } else ctx.translate(0, -offset) // 세로형은 눕힌다
   drawPage(ctx, doc, scale, values, images)
