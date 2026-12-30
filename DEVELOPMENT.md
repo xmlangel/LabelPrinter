@@ -18,6 +18,12 @@ npm run dist:win   # dist/LabelPrinter-<버전>-win.zip
 npm install --no-save --force @koromix/koffi-win32-x64@<koffi 버전>
 ```
 
+프린터 없이 화면과 대기열을 확인하려면 가짜 프린터로 실행합니다. 숫자는 한 장에 걸리는 시간(초)입니다.
+
+```bash
+GGULBAM_FAKE_PRINTER=5 npm start
+```
+
 설치 파일은 `npm run dist:win`을 돌린 다음 Windows에서 [Inno Setup](https://jrsoftware.org/isinfo.php) 7로 만듭니다.
 
 ```bash
@@ -32,4 +38,4 @@ npm install-scripts approve electron koffi electron-winstaller
 
 템플릿, 클립아트, 테두리 목록은 `tools/build-templates.py`, `tools/build-clips.py`, `tools/build-frames.py`로 다시 만들 수 있습니다.
 
-최종 갱신: 2026-12-31 04:35 KST
+최종 갱신: 2026-12-31 05:25 KST

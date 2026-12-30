@@ -170,6 +170,20 @@ dialog p { word-break: keep-all }
 #clipGrid .pic { font-size: 40px; line-height: 1; color: var(--text) }
 #clipGrid img { outline: 0; height: 100% }
 
+/* 인쇄 대기열 */
+#queue { flex: none; padding: 12px 16px 4px; border-top: 1px solid var(--line) }
+#queue h3 { font-size: 14px; font-weight: 600 }
+#queueList { max-height: 128px; overflow: auto; list-style: none }
+#queueList li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--line) }
+#queueList li:last-child { border-bottom: 0 }
+#queueList .what { flex: 1; min-width: 0 }
+#queueList .what > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#queueList small { color: var(--sub); font-size: 12px; line-height: 16px }
+#queueList .mine { font-weight: 600 }
+#queueList .state { color: var(--sub) }
+#queueList .now { color: var(--accent); font-weight: 600 }
+#queueList button { height: var(--small); padding: 0 8px }
+
 /* 웹 접속 */
 .web .local { display: none }
 #status { flex: 1; min-width: 0 }
@@ -178,22 +192,44 @@ dialog p { word-break: keep-all }
 #web.on { border-color: var(--accent); background: #dcebe9; color: var(--accent) }
 #webPort { flex: 1; min-width: 0 }
 .line > label { margin: 0 }
+#web.bad { border-color: var(--bad); color: var(--bad) }
+#webDefault { margin-bottom: 8px; color: #8f5500; font-weight: 600 }
 #webNote { color: var(--bad) }
 #webNote:not(:empty) { margin-bottom: 12px }
-#webQR { display: block; width: 200px; margin: 0 auto 8px; image-rendering: pixelated }
+#webBox { width: 640px }
+#webInfo { display: grid; grid-template-columns: 200px 1fr; gap: 0 24px; padding-top: 12px; border-top: 1px solid var(--line) }
+#webInfo > section { min-width: 0 }
+#webClients { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line) }
+#webClients h3 { margin-bottom: 4px; font-size: 14px; font-weight: 600 }
+#webClients ul { max-height: 132px; margin: 0; padding: 0; overflow: auto; list-style: none }
+#webClients li { display: flex; align-items: center; gap: 8px; min-height: 32px; border-top: 1px solid var(--line) }
+#webClients li:first-child { border-top: 0 }
+#webClients li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--field) }
+#webClients li.now::before { background: var(--ok) }
+#webClients li span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#webClients li span + span { color: var(--sub); font-variant-numeric: tabular-nums }
+#webClients li span:last-of-type { width: 72px; text-align: right }
+#webClients li button { height: var(--small) }
+#webCutNote { margin: 8px 0 0 }
+#webQR { display: block; width: 200px; margin: 0 0 8px; image-rendering: pixelated }
 #webCopy { min-width: 100px }
 #webCode { flex: 1; font-size: 20px; font-weight: 600; letter-spacing: 3px; user-select: text }
+@media (pointer: coarse) { :root { --small: 36px; --base: 40px } }
 @media (hover: none) { .grid .card .drop { opacity: 1 } }
 
-/* 휴대폰: 한 줄로 늘어놓는다. 미리보기는 위에, 인쇄 버튼은 아래에 붙어 있다 */
-@media (max-width: 760px) {
+/* 휴대폰(가로로 돌린 것도): 한 줄로 늘어놓는다. 미리보기는 위에, 인쇄 버튼은 아래에 붙어 있다 */
+@media (max-width: 760px), (max-height: 500px) {
   :root { --small: 36px; --base: 40px; --main: 48px }
   body { height: auto; min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 80px; background: var(--panel) }
   aside, main { display: contents }
   #modes { order: 1 }
   header { order: 2; padding: 12px 16px 0 }
+  #queue { order: 3; margin-top: 8px } /* 프린터 상태와 미리보기 사이 */
   #stage { order: 3; position: sticky; top: 0; z-index: 2; min-height: 132px; margin: 8px 0 0; padding: 8px 16px; background: var(--bg) }
-  #view, #info, #error { order: 4; margin-inline: 16px }
+  #view, #info { order: 4; margin-inline: 16px }
+  #view.off, #info:empty { display: none }
+  #error { position: fixed; inset: auto 0 calc(73px + env(safe-area-inset-bottom)); z-index: 3; margin: 0; padding: 8px 16px; border-top: 1px solid var(--bad); background: var(--panel) } /* 어디까지 내려 보고 있어도 인쇄 버튼 위에 보인다 */
+  #tplName { scroll-margin-top: 200px } /* 붙어 있는 미리보기에 가리지 않게 한다 */
   #form { order: 5; flex: none; overflow: visible; padding-bottom: 0 }
   #picks, .gallery { order: 6; margin-inline: 16px }
   .gallery[data-for=template], .gallery[data-for=saved] { order: 4 }
@@ -207,3 +243,4 @@ dialog p { word-break: keep-all }
   input:not([type=checkbox], [type=range]), select, textarea, #text { font-size: 16px } /* 이보다 작으면 아이폰이 화면을 확대한다 */
   dialog { width: min(360px, calc(100vw - 32px)) }
 }
+@media (max-height: 500px) { #stage { position: static } #tplName { scroll-margin-top: 12px } } /* 가로로 돌리면 높이가 모자라 붙여 두지 않는다 */

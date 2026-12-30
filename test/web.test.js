@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fail } from '../src/core/errors.js'
-import { addresses, Web } from '../src/main/web.js'
+import { addresses, deviceOf, Web } from '../src/main/web.js'
 
 const root = path.resolve(import.meta.dirname, '..')
 async function setup(t, more = {}) {
@@ -13,21 +13,20 @@ async function setup(t, more = {}) {
   await fs.mkdir(path.join(dir, 'library/items/my-ab'), { recursive: true })
   await fs.mkdir(path.join(dir, 'library/items/0001'), { recursive: true })
   for (const f of ['library/items/my-ab/label.xml', 'library/items/0001/label.xml', 'library/clips.json', 'secret.txt']) await fs.writeFile(path.join(dir, f), 'x')
-  const actions = { status: () => ({ tapeMM: 18 }), echo: (...a) => a, bad: () => { throw fail('empty') }, print: async (...a) => { prints.push(a) } }
-  const make = () => new Web({ root, libraryDir: path.join(dir, 'library'), file: path.join(dir, 'web.json'), actions, port: 0, ...more })
+  const left = [], actions = { status: () => ({ tapeMM: 18 }), echo: (...a) => a, bad: () => { throw fail('empty') }, print: async (...a) => { prints.push(a) } }
+  const make = () => new Web({ root, libraryDir: path.join(dir, 'library'), file: path.join(dir, 'web.json'), actionsFor: () => actions, onLeave: id => left.push(id), port: 0, ...more })
   const web = make(), all = [web]
   t.after(async () => { for (const w of all) await w.set(false); await fs.rm(dir, { recursive: true }) })
   await web.set(true)
   // fetch 는 주소의 .. 를 정리하고 Origin 을 정할 수 없어 직접 보낸다
-  const ask = (to, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, no) => {
-    const port = new URL(web.url).port
+  const ask = (to, { method = 'GET', headers = {}, body, from = web } = {}) => new Promise((ok, no) => {
+    const port = new URL(from.state().urls[0] ?? 'http://x:1/').port
     http.request({ host: '127.0.0.1', port, path: to, method, headers: { ...(method === 'POST' && { origin: `http://127.0.0.1:${port}` }), ...headers }, agent: false }, res => {
       let text = ''; res.on('data', d => { text += d }); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, text }))
     }).on('error', no).end(body)
   })
-  Object.defineProperty(web, 'url', { get: () => web.state().urls[0] ?? 'http://x:1/' })
   const cookie = async () => (await ask(`/?code=${web.state().code}`)).headers['set-cookie'][0].split(';')[0]
-  return { web, ask, cookie, prints, make: () => { const w = make(); all.push(w); return w } }
+  return { web, ask, cookie, prints, left, make: () => { const w = make(); all.push(w); return w } }
 }
 
 test('접속 번호가 없으면 화면도 기능도 주지 않는다', async t => {
@@ -65,7 +64,7 @@ test('같은 인쇄 요청이 두 번 와도 한 번만 인쇄한다', async t =
   const { ask, cookie, prints } = await setup(t), headers = { cookie: await cookie() }
   const one = { method: 'POST', headers, body: Buffer.from([1, 0]) }, to = '/api/print?job=a&width=2&height=1&tape=18&precut=false&copies=3'
   await Promise.all([ask(to, one), ask(to, one)])
-  assert.deepEqual(prints, [[{ width: 2, height: 1, black: new Uint8Array([1, 0]) }, 18, { isPrecut: false, copies: 3 }]])
+  assert.deepEqual(prints, [[{ width: 2, height: 1, black: new Uint8Array([1, 0]) }, 18, { isPrecut: false, copies: 3, title: '' }]])
   await ask(to.replace('job=a', 'job=b'), one)
   assert.equal(prints.length, 2)
 })
@@ -118,6 +117,44 @@ test('포트를 바꾸면 새 포트로 열리고, 앱을 다시 켜도 남는�
   for (const bad of [80, 70000, 1.5, NaN, '9090', 6000]) await assert.rejects(web.setPort(bad), e => e.code === 'badInput')
   assert.equal(web.state().port, used)
 })
+
+test('번호를 넣고 접속한 기기만 목록에 나온다', async t => {
+  const { ask, cookie, web } = await setup(t), agent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Version/26.0 Mobile/15E148 Safari/604.1'
+  await ask('/', { headers: { 'user-agent': agent } })
+  const c = await cookie()
+  assert.deepEqual(web.state().clients, [])
+  for (let i = 0; i < 2; i++) await ask('/api/status', { method: 'POST', headers: { cookie: c, 'user-agent': agent } })
+  const [{ id, ...one }] = web.state().clients
+  assert.match(id, /^[0-9a-f]{24}$/)
+  assert.deepEqual([one], [{ ip: '127.0.0.1', device: 'iPhone · Safari', seconds: 0, isNow: true }])
+  await ask('/', { headers: { cookie: await cookie(), 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36 Edg/140.0' } })
+  assert.deepEqual(web.state().clients.map(x => x.device).sort(), ['Windows PC · Edge', 'iPhone · Safari'])
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 120000 })
+  assert.deepEqual(web.state().clients.map(x => x.isNow), [false, false])
+  t.mock.timers.reset()
+  await web.renew()
+  assert.deepEqual(web.state().clients, [])
+})
+
+test('한 기기만 끊고, 끊긴 상태는 앱을 다시 켜도 남는다', async t => {
+  const { ask, cookie, web, left, make } = await setup(t), [a, b] = [await cookie(), await cookie()]
+  const status = (c, from) => ask('/api/status', { method: 'POST', headers: { cookie: c }, from }).then(r => r.status)
+  assert.deepEqual([await status(a), await status(b)], [200, 200])
+  const { id } = web.state().clients.find(c => a.includes(c.id))
+  left.length = 0
+  await web.kick(id)
+  assert.deepEqual(left, [id])
+  assert.deepEqual([await status(a), await status(b)], [401, 200])
+  assert.match((await ask('/', { headers: { cookie: a } })).text, /접속이 끊어졌습니다/)
+  assert.deepEqual(web.state().clients.map(c => b.includes(c.id)), [true])
+  const next = make(); await next.start()
+  assert.deepEqual([await status(a, next), await status(b, next)], [401, 200])
+  const again = (await ask(`/?code=${web.state().code}`, { headers: { cookie: a } })).headers['set-cookie'][0].split(';')[0]
+  assert.equal(await status(again), 200) // 번호를 다시 넣으면 접속된다
+  assert.equal(await status(`labelprinter=${id}x.${a.split('.')[1]}`), 401) // 만들어 낸 쿠키
+})
+
+test('기기 이름을 알 수 없어도 목록에 나온다', () => assert.deepEqual([deviceOf(), deviceOf('curl/8')], ['알 수 없는 기기', '알 수 없는 기기']))
 
 test('포트를 정하지 않으면 9090 을 쓴다', () => assert.equal(new Web({}).state().port, 9090))
 

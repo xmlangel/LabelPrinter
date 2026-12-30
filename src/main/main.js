@@ -6,6 +6,7 @@ import { Printer } from '../core/printer.js'
 import { findTape } from '../core/tape.js'
 import { fail } from '../core/errors.js'
 import { Library } from './library.js'
+import { PrintQueue } from './queue.js'
 import { Saved } from './saved.js'
 import { Web } from './web.js'
 
@@ -18,7 +19,8 @@ app.on('second-instance', showWindow) // 이미 켜져 있으면 그 창을 앞�
 
 const library = new Library(path.join(app.getPath('userData'), 'library'), path.join(app.getPath('userData'), 'lbx'), path.join(root, 'assets/templates'))
 const saved = new Saved(path.join(app.getPath('userData'), 'saved'))
-const printer = new Printer(async () => process.platform === 'win32'
+const isFake = Boolean(process.env.GGULBAM_FAKE_PRINTER) && !app.isPackaged // 개발용: 인쇄하지 않고 장마다 몇 초씩 기다리기만 한다
+const printer = isFake ? fakePrinter(Number(process.env.GGULBAM_FAKE_PRINTER)) : new Printer(async () => process.platform === 'win32'
   ? (await import('./usb-win.js')).openWindows()
   : (await import('./usb-mac.js')).openMac())
 
@@ -61,28 +63,43 @@ function showWindow() {
   w.focus()
 }
 
-// 앱 창과 브라우저가 함께 쓰는 일
-const actions = {
+const queue = new PrintQueue((...args) => printer.print(...args))
+let lastStatus = null
+/** 인쇄하는 동안에는 프린터에 물을 수 없으므로 마지막으로 읽은 상태를 준다. */
+async function readStatus() {
+  if (queue.isBusy && lastStatus) return lastStatus
+  lastStatus = null
+  return lastStatus = await printer.status()
+}
+
+/** 앱 창과 브라우저가 함께 쓰는 일. id 는 접속한 기기의 번호이고, 앱 창은 null 이다. */
+const actionsFor = ({ id, device }) => ({
   version: () => app.getVersion(),
-  status: () => printer.status(),
-  print(image, tapeMM, { isPrecut, copies } = {}) {
+  status: readStatus,
+  async print(image, tapeMM, { isPrecut, copies = 1, title } = {}) {
     const tape = findTape(tapeMM)
     if (!tape || !(image?.black instanceof Uint8Array)) throw fail('badInput', '인쇄할 라벨이 올바르지 않습니다.')
-    return printer.print(image, tape, { isPrecut: isPrecut !== false, copies })
+    return queue.add([image, tape, { isPrecut: isPrecut !== false, copies }], { owner: id, device, title, copies })
   },
+  queue: () => queue.list(id),
+  cancelPrint: job => queue.cancel(job, id),
   savedList: () => saved.list(),
   savedRead: name => saved.read(name),
   savedWrite: (name, data) => saved.write(name, data),
   savedTrash: name => shell.trashItem(saved.fileOf(name)) // 잘못 지워도 휴지통에서 되살릴 수 있다
-}
-for (const [name, work] of Object.entries(actions)) handle(name, work)
+})
+for (const [name, work] of Object.entries(actionsFor({ id: null, device: '앱' }))) handle(name, work)
 
 /** P-touch 에서 가져온 자료는 이 컴퓨터에서만 쓰므로 브라우저의 목록에서 뺀다. */
 async function webLibrary() {
   const { items, failed } = await library.list()
   return { items: items.filter(x => ['open', 'mine'].includes(x.lang)).map(({ file, ...x }) => x), fonts: [], failed }
 }
-const web = new Web({ root, libraryDir: library.dir, file: path.join(app.getPath('userData'), 'web.json'), actions: { ...actions, library: webLibrary } })
+const web = new Web({
+  root, libraryDir: library.dir, file: path.join(app.getPath('userData'), 'web.json'),
+  actionsFor: client => ({ ...actionsFor(client), library: webLibrary }), onLeave: id => queue.leave(id)
+})
+handle('webKick', id => web.kick(id))
 handle('webState', () => web.state())
 handle('webSet', isOn => web.set(isOn))
 handle('webPort', port => web.setPort(port))
@@ -117,6 +134,13 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openWindow('index.html') })
 })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' || isCheck) app.quit() })
+
+function fakePrinter(seconds) {
+  return {
+    status: async () => ({ tapeMM: 18, mediaType: 1, paper: null, ink: null, hasError: false, errors: [] }),
+    print: (_image, _tape, { copies }) => { console.log('가짜 인쇄', copies); return new Promise(r => setTimeout(r, seconds * 1000 * copies)) }
+  }
+}
 
 /** 개발용: 화면을 조작한 뒤 창 모양을 파일로 저장한다. */
 async function snapshot(w) {

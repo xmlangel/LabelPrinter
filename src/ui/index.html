@@ -26,6 +26,7 @@
     <section data-for="text"><label>글자 크기 <output id="scaleOut"></output><input id="scale" type="range" min="40" max="100" value="100"></label><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center" selected>가운데</option><option value="right">오른쪽</option></select></label></section>
     <section data-for="text"><label>좌우 여백 <output id="marginOut"></output><input id="margin" type="range" min="0" max="20" value="2"></label></section>
   </div>
+  <section id="queue" hidden aria-labelledby="queueTitle"><h3 id="queueTitle"></h3><ol id="queueList"></ol></section>
   <div id="output">
     <label>테이프<select id="tape"></select></label>
     <label>매수<input id="copies" type="number" min="1" max="20" value="1"></label>
@@ -65,9 +66,14 @@
 <dialog id="webBox" aria-labelledby="webTitle"><form method="dialog"><h2 id="webTitle">웹 접속</h2><p class="hint">켜 두면 같은 와이파이에 있는 휴대폰이나 다른 PC의 브라우저에서 라벨을 만들고 인쇄할 수 있습니다. 앱이 켜져 있어야 합니다.</p>
   <label class="check"><input id="webOn" type="checkbox" role="switch">웹 접속 켜기</label>
   <div class="line"><label for="webPort">포트</label><input id="webPort" type="number" min="1024" max="65535"><button type="button" id="webPortSet">바꾸기</button></div><p id="webNote" role="alert"></p>
-  <div id="webInfo" hidden><canvas id="webQR" role="img" aria-label="접속 주소 QR"></canvas><p class="hint">휴대폰 카메라로 찍으면 바로 열립니다. 주소를 직접 넣으면 접속 번호를 물어봅니다.</p>
-    <div class="line"><label for="webUrl">주소</label><select id="webUrl"></select><button type="button" id="webCopy">주소 복사</button></div><p class="line"><span class="cap">접속 번호</span><output id="webCode"></output><button type="button" id="webRenew" title="지금까지 접속한 기기도 새 번호를 넣어야 합니다">랜덤 생성</button></p>
-    <p id="webDefault" class="hint">기본 번호입니다. 여러 사람이 쓰는 와이파이에서는 「랜덤 생성」으로 바꾸세요.</p></div>
+  <div id="webInfo" hidden>
+    <section><canvas id="webQR" role="img" aria-label="접속 주소 QR"></canvas></section>
+    <section><p class="hint">휴대폰 카메라로 QR을 찍으면 바로 열립니다. 주소를 직접 넣으면 접속 번호를 물어봅니다.</p>
+      <div class="line"><label for="webUrl">주소</label><select id="webUrl"></select><button type="button" id="webCopy">주소 복사</button></div>
+      <p class="line"><span class="cap">접속 번호</span><output id="webCode"></output><button type="button" id="webRenew">랜덤 생성</button></p>
+      <p id="webDefault">기본 번호입니다. 여러 사람이 쓰는 와이파이에서는 「랜덤 생성」으로 바꾸세요.</p>
+      <p class="hint">새로 만들면 접속해 있던 기기도 번호를 다시 넣어야 합니다.</p></section>
+    <section id="webClients"><h3 id="webCount"></h3><ul id="webList"></ul><p id="webCutNote" class="hint">끊은 기기는 번호를 다시 넣으면 접속할 수 있습니다. 완전히 막으려면 끊은 뒤 「랜덤 생성」을 누르세요.</p></section></div>
   <div class="ends"><button class="main">닫기</button></div></form></dialog>
 <dialog id="askBox" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><div class="ends"><button value="">취소</button><button id="askOk" class="main" value="ok"></button></div></form></dialog>
 <script type="module" src="app.js"></script>

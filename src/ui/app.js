@@ -167,8 +167,8 @@ async function choose(item, kept) {
     return l
   }))
   if (!loaded.doc.fields.length) $('fields').textContent = '바꿀 글자가 없는 템플릿입니다.'
-  if (!kept && matchMedia('(max-width: 760px)').matches) $('tplName').scrollIntoView({ block: 'center', behavior: 'smooth' }) // 휴대폰에서는 글자 칸이 목록 아래에 있다
-  redraw()
+  redraw() // 미리보기 자리가 정해진 뒤에 옮긴다
+  if (!kept && matchMedia('(max-width: 760px), (max-height: 500px)').matches) $('tplName').scrollIntoView({ behavior: 'smooth' }) // 휴대폰에서는 글자 칸이 목록 아래에 있다
 }
 
 async function showPath(item) {
@@ -283,7 +283,10 @@ function showWhere(title) {
   $('clipNow').textContent = head?.textContent ?? ''
   for (const b of $('clipIndex').children) {
     const isNow = b.dataset.title === head?.dataset.title
-    if (isNow && b.getAttribute('aria-current') !== 'true') b.scrollIntoView({ block: 'nearest' })
+    if (isNow && b.getAttribute('aria-current') !== 'true') { // scrollIntoView 는 휴대폰에서 페이지까지 움직인다
+      const box = $('clipIndex'), top = b.offsetTop - box.offsetTop
+      box.scrollTop = Math.min(top, Math.max(box.scrollTop, top + b.offsetHeight - box.clientHeight))
+    }
     b.setAttribute('aria-current', isNow)
   }
 }
@@ -603,8 +606,11 @@ function noteSave() {
   $('saveOk').textContent = sameName() ? '바꾸기' : '저장'
 }
 
+/** 라벨을 알아볼 이름. */
+const titleOf = () => mode === 'template' ? selected.item.name : readText().text.replaceAll(CLIP, ' ').trim().split('\n')[0]
+
 $('save').onclick = () => {
-  const first = mode === 'template' ? selected.item.name : readText().text.replaceAll(CLIP, ' ').trim().split('\n')[0]
+  const first = titleOf()
   $('saveName').value = opened[mode]?.name ?? (first.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40) || '라벨')
   noteSave(); $('saveBox').showModal(); $('saveName').select()
 }
@@ -647,18 +653,52 @@ function showStatus() {
     : t ? `PT-P700 연결됨 · ${t.name} ${status.paper?.name ?? '알 수 없는 색'} 테이프 · ${status.ink?.name ?? '알 수 없는 색'} 글자` : 'PT-P700 연결됨 · 테이프 없음'
 }
 
+let jobs = [] // 앱과 모든 브라우저에서 보낸 인쇄. 먼저 누른 것이 앞에 있다
+async function readJobs() {
+  try { jobs = await api.queue() } catch { jobs = [] } // 연결이 끊긴 것은 프린터 상태에서 알린다
+  showJobs()
+}
+
+function showJobs() {
+  $('queue').hidden = !jobs.length
+  $('queueTitle').textContent = `인쇄 대기열 ${jobs.length}건`
+  $('queueList').replaceChildren(...jobs.map((j, i) => {
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent })
+    const row = make('li', ''), what = make('span', 'what')
+    what.append(make('span', j.isMine ? 'mine' : '', j.title), make('small', '', `${j.device} · ${j.copies}장`))
+    row.append(what, make('span', j.isPrinting ? 'state now' : 'state', j.isPrinting ? '인쇄 중' : `대기 ${i}번째`))
+    if (j.canCancel) {
+      const b = Object.assign(make('button', '', '취소'), { onclick: () => report(async () => { try { await api.cancelPrint(j.id) } finally { await readJobs() } }) })
+      b.setAttribute('aria-label', `${j.title} 인쇄 취소`)
+      row.append(b)
+    }
+    return row
+  }))
+  updatePrint()
+}
+
+async function watchJobs() {
+  if (!document.hidden) await readJobs()
+  setTimeout(watchJobs, jobs.length || isPrinting ? 1000 : STATUS_MS)
+}
+
+/** 보낸 라벨의 차례. 0 이면 인쇄하고 있다. */
+const myTurn = () => Math.max(0, jobs.findIndex(j => j.isMine))
+
 function updatePrint() {
   if (status || statusError) showStatus()
   const isOther = status && status.tapeMM !== tape().mm
   $('save').disabled = !label
   $('print').disabled = isPrinting || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
-  $('print').textContent = isPrinting ? '인쇄 중' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : isOther ? '테이프를 끼우세요' : '인쇄'
+  $('print').textContent = isPrinting ? myTurn() ? `대기 ${myTurn()}번째` : '인쇄 중' : status?.hasError || (!status && statusError) ? '프린터를 확인하세요' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : isOther ? '테이프를 끼우세요' : '인쇄'
 }
 
 $('print').onclick = async () => {
   isPrinting = true; message = ''; updatePrint()
-  try { await api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value) }) } catch (e) { message = e.message }
-  isPrinting = false; redraw()
+  const work = api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value), title: titleOf() })
+  setTimeout(readJobs, 100) // 앞에 기다리는 것이 있으면 바로 차례를 보여 준다
+  try { await work } catch (e) { message = e.message }
+  isPrinting = false; redraw(); readJobs()
 }
 
 $('home').onclick = () => report(() => api.openHome())
@@ -694,3 +734,4 @@ report(loadFrames)
 report(loadSaved)
 loadLibrary().catch(e => { message = e.message; redraw() })
 poll()
+watchJobs()

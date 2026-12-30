@@ -15,13 +15,13 @@ async function call(name, body, query = '') {
 }
 
 const web = {
-  print: ({ width, height, black }, tape, { isPrecut, copies }) => {
+  print: ({ width, height, black }, tape, { isPrecut, copies, title }) => {
     const job = [...crypto.getRandomValues(new Uint32Array(4))].join('-')
-    return call('print', black, `?${new URLSearchParams({ job, width, height, tape, precut: isPrecut, copies })}`)
+    return call('print', black, `?${new URLSearchParams({ job, width, height, tape, precut: isPrecut, copies, title })}`)
   },
   templateFile: async () => '', // 파일 위치는 앱에서만 쓸모가 있다
   openHome: async () => { window.open('https://github.com/xmlangel/LabelPrinter/wiki', '_blank', 'noopener') }
 }
-for (const name of ['version', 'status', 'library', 'savedList', 'savedRead', 'savedWrite', 'savedTrash']) web[name] = (...args) => call(name, JSON.stringify(args))
+for (const name of ['version', 'status', 'queue', 'cancelPrint', 'library', 'savedList', 'savedRead', 'savedWrite', 'savedTrash']) web[name] = (...args) => call(name, JSON.stringify(args))
 
 export const api = window.ggulbam ?? web

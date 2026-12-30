@@ -2,7 +2,7 @@
 import { encode } from '../core/barcode.js'
 import { api, isWeb } from './api.js'
 
-const $ = id => document.getElementById(id), QUIET = 4, PX = 5 // QR 둘레에 비워 둘 칸, 한 칸의 점
+const $ = id => document.getElementById(id), QUIET = 4, PX = 5, WATCH_MS = 3000 // QR 둘레에 비워 둘 칸, 한 칸의 점
 let state = null
 
 function drawQR(text) {
@@ -14,9 +14,9 @@ function drawQR(text) {
 
 function show(next) {
   state = next
+  showClients()
   const was = $('webUrl').value, { isOn, isRunning, urls, code, error } = state, hasUrl = isRunning && urls.length > 0
-  $('web').textContent = isRunning ? '웹 접속 켜짐' : '웹 접속 꺼짐'
-  $('web').classList.toggle('on', isRunning)
+  $('web').className = error ? 'bad' : isRunning ? 'on' : ''
   $('webOn').checked = isOn
   $('webPort').value = state.port; $('webPortSet').disabled = true
   $('webNote').textContent = error || (isRunning && !hasUrl ? '연결된 네트워크가 없습니다. 와이파이나 랜선을 확인하세요.' : '')
@@ -26,6 +26,30 @@ function show(next) {
   $('webUrl').value = urls.includes(was) ? was : urls[0]
   $('webCode').value = code; $('webDefault').hidden = !state.isDefaultCode
   showQR()
+}
+
+const ago = s => s < 60 ? `${s}초 전` : s < 3600 ? `${Math.floor(s / 60)}분 전` : `${Math.floor(s / 3600)}시간 전`
+/** 접속한 기기. 지금 접속 중인 기기의 수는 위쪽 버튼에도 나온다. */
+function showClients() {
+  const { clients, error, isRunning } = state, n = clients.filter(c => c.isNow).length
+  $('web').textContent = error ? '웹 접속 오류' : !isRunning ? '웹 접속 꺼짐' : n ? `웹 접속 켜짐 · ${n}대` : '웹 접속 켜짐'
+  $('webCount').textContent = clients.length ? `접속한 기기 · 지금 ${n}대` : '접속한 기기가 없습니다'
+  $('webCutNote').hidden = !clients.length
+  $('webList').replaceChildren(...clients.map(c => {
+    const row = document.createElement('li')
+    row.className = c.isNow ? 'now' : ''
+    row.append(...[c.device, c.ip, c.isNow ? '접속 중' : ago(c.seconds)].map(textContent => Object.assign(document.createElement('span'), { textContent })))
+    const cut = Object.assign(document.createElement('button'), { type: 'button', textContent: '끊기', onclick: () => run(() => api.webKick(c.id)) })
+    cut.setAttribute('aria-label', `${c.device} ${c.ip} 끊기`)
+    row.append(cut)
+    return row
+  }))
+}
+
+async function watch() {
+  // 쓰고 있는 포트 번호나 고른 주소가 바뀌지 않게 목록만 새로 고친다
+  if (state?.isRunning && !document.hidden) try { const { clients } = await api.webState(); state = { ...state, clients }; showClients() } catch { /* 다음에 다시 읽는다 */ }
+  setTimeout(watch, WATCH_MS)
 }
 const showQR = () => drawQR(`${$('webUrl').value}?code=${state.code}`)
 
@@ -50,5 +74,5 @@ export function startWeb() {
     $('webCopy').textContent = '복사했습니다'
     setTimeout(() => { $('webCopy').textContent = '주소 복사' }, 1500)
   }
-  run(api.webState)
+  run(api.webState).then(watch)
 }
