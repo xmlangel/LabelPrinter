@@ -1,5 +1,5 @@
 import { fail } from './errors.js'
-import { rasterJob, STATUS_REQUEST } from './raster.js'
+import { CUT, rasterJob, STATUS_REQUEST } from './raster.js'
 import { BEGIN, checkSettings, GET, SET, STORE, valueOf } from './settings.js'
 import { KIND, parseStatus, STATUS_LENGTH } from './status.js'
 import { DPI, findTape, MAX_DOTS } from './tape.js'
@@ -12,9 +12,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
  * 맥과 윈도우는 open 만 다르다.
  */
 export class Printer {
-  #open; #statusMs; #printMs; #queue = Promise.resolve(); #hasHeld = false
+  #open; #statusMs; #printMs; #cutMs; #queue = Promise.resolve(); #hasHeld = false
 
-  constructor(open, { statusMs = 3000, printMs = 30000 } = {}) { this.#open = open; this.#statusMs = statusMs; this.#printMs = printMs }
+  constructor(open, { statusMs = 3000, printMs = 30000, cutMs = 6000 } = {}) { this.#open = open; this.#cutMs = cutMs; this.#statusMs = statusMs; this.#printMs = printMs }
 
   status() { return this.#exclusive(t => this.#query(t)) }
 
@@ -44,6 +44,21 @@ export class Printer {
           throw copies > 1 ? fail(e.code, `${copies}장 중 ${page + 1}번째에서 멈췄습니다. 나온 라벨 수를 확인하세요. ${e.message}`) : e
         }
       }
+    })
+  }
+
+  /** 이 앱이 남긴 라벨이 프린터 안에 있는지. 프린터의 버튼으로 꺼낸 것은 알 수 없다. */
+  get hasHeld() { return this.#hasHeld }
+
+  /** 안에 남은 라벨을 내보내 자른다. */
+  cut() {
+    return this.#exclusive(async t => {
+      const st = await this.#query(t)
+      if (st.hasError) throw fail('printer', `프린터 오류: ${st.errors.join(', ')}`)
+      try { await t.write(CUT); await this.#waitForPrint(t, true, this.#cutMs) } catch (e) {
+        throw e.code === 'printer' ? e : fail('uncut', '프린터가 답하지 않았습니다. 라벨이 나왔는지 확인하고, 안 나왔으면 프린터의 자르기(Feed & Cut) 버튼을 누르세요.')
+      }
+      this.#hasHeld = false
     })
   }
 
@@ -105,8 +120,8 @@ export class Printer {
     return st
   }
 
-  async #waitForPrint(t, isLast) {
-    const deadline = Date.now() + this.#printMs
+  async #waitForPrint(t, isLast, ms = this.#printMs) {
+    const deadline = Date.now() + ms
     for (;;) {
       let st
       try { st = await this.#next(t, deadline) } catch (e) { if (e.code === 'badReply') continue; throw fail('unconfirmed') }

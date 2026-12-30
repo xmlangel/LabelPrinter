@@ -21,7 +21,7 @@ const FULL = 96 / DPI // 배율 100%
 const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}
-let status = null, statusError = '', lastTape = null, label = null, isSent = false, message = ''
+let status = null, statusError = '', lastTape = null, label = null, isSent = false, isCutting = false, message = ''
 const HELD = '인쇄했습니다. 마지막 라벨은 프린터 안에 남아 있습니다.'
 const CANCELED = '인쇄를 취소했습니다.'
 let printError = '', myCuts = 0 // 보낸 라벨이 실패한 까닭은 다음 라벨을 만드는 동안에도 남긴다. myCuts 는 직접 취소해 답을 기다리는 수
@@ -707,6 +707,9 @@ function updatePrint() {
   if (status || statusError) showStatus()
   const isOther = status && status.tapeMM !== tape().mm
   $('save').disabled = !label
+  $('cut').hidden = !$('held').checked && !status?.hasHeld // 앱을 다시 켜면 남은 라벨이 있는지 알 수 없으므로 켜 둔 동안에는 늘 보여 준다
+  $('cut').disabled = isCutting || isSent || jobs.length > 0 || !status || status.hasError
+  $('cut').textContent = isCutting ? '꺼내는 중' : '남은 라벨 꺼내기'
   $('print').disabled = isSent || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
   $('print').textContent = isSent ? '보냈습니다' : status?.hasError || (!status && statusError) ? '프린터를 확인하세요' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : isOther ? '테이프를 끼우세요' : jobs.length ? `인쇄 · 앞에 ${jobs.length}건` : '인쇄'
 }
@@ -724,6 +727,12 @@ $('print').onclick = async () => {
     if (e.code === 'canceled' && myCuts > 0) { myCuts--; message = notice = CANCELED } else printError = title ? `「${title.slice(0, 20)}」 ${e.message}` : e.message
   }
   redraw(); readJobs()
+}
+
+$('cut').onclick = async () => {
+  isCutting = true; message = notice = printError = ''; redraw()
+  try { await api.cut(); status = status && { ...status, hasHeld: false }; message = notice = '남은 라벨을 잘라 내보냈습니다.' } catch (e) { printError = e.message }
+  isCutting = false; redraw()
 }
 
 $('home').onclick = () => report(() => api.openHome())

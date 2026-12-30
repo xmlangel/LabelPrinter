@@ -69,7 +69,7 @@ let lastStatus = null
 async function readStatus() {
   if (queue.isBusy && lastStatus) return lastStatus
   lastStatus = null
-  return lastStatus = await printer.status()
+  return lastStatus = { ...await printer.status(), hasHeld: printer.hasHeld }
 }
 
 /** 앱 창과 브라우저가 함께 쓰는 일. id 는 접속한 기기의 번호이고, 앱 창은 null 이다. */
@@ -80,6 +80,10 @@ const actionsFor = ({ id, device }) => ({
     const tape = findTape(tapeMM)
     if (!tape || !(image?.black instanceof Uint8Array)) throw fail('badInput', '인쇄할 라벨이 올바르지 않습니다.')
     return queue.add([image, tape, { isPrecut: isPrecut !== false, isHeld: isHeld === true, copies }], { owner: id, device, title, copies })
+  },
+  cut() {
+    if (queue.isBusy) throw fail('printing', '인쇄가 끝난 뒤 다시 누르세요.')
+    return printer.cut()
   },
   queue: () => queue.list(id),
   cancelPrint: job => queue.cancel(job, id),
@@ -142,10 +146,12 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin' || isCheck
 function fakePrinter(seconds) {
   let settings = { autoOff: 6, autoOn: true }
   return {
+    hasHeld: false,
+    async cut() { console.log('가짜 자르기'); this.hasHeld = false },
     settings: async () => settings,
     setSettings: async next => settings = next,
     status: async () => ({ tapeMM: 18, mediaType: 1, paper: null, ink: null, hasError: false, errors: [] }),
-    print: (_image, _tape, { copies }) => { console.log('가짜 인쇄', copies); return new Promise(r => setTimeout(r, seconds * 1000 * copies)) }
+    print(_image, _tape, { copies, isHeld }) { console.log('가짜 인쇄', copies); this.hasHeld = isHeld; return new Promise(r => setTimeout(r, seconds * 1000 * copies)) }
   }
 }
 
