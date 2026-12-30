@@ -1,6 +1,7 @@
 // 앱의 「웹 접속」 창. 켜고 끄며, 다른 기기에서 접속할 주소를 QR 로 보여 준다.
 import { encode } from '../core/barcode.js'
 import { api, isWeb } from './api.js'
+import { showRows, setText } from './rows.js'
 
 const $ = id => document.getElementById(id), QUIET = 4, PX = 5, WATCH_MS = 3000 // QR 둘레에 비워 둘 칸, 한 칸의 점
 let state = null
@@ -35,15 +36,19 @@ function showClients() {
   $('web').textContent = error ? '웹 접속 오류' : !isRunning ? '웹 접속 꺼짐' : n ? `웹 접속 켜짐 · ${n}대` : '웹 접속 켜짐'
   $('webCount').textContent = clients.length ? `접속한 기기 · 지금 ${n}대` : '접속한 기기가 없습니다'
   $('webCutNote').hidden = !clients.length
-  $('webList').replaceChildren(...clients.map(c => {
-    const row = document.createElement('li')
+  showRows($('webList'), clients, clientRow, (row, c) => {
+    const [device, ip, when, cut] = row.children
     row.className = c.isNow ? 'now' : ''
-    row.append(...[c.device, c.ip, c.isNow ? '접속 중' : ago(c.seconds)].map(textContent => Object.assign(document.createElement('span'), { textContent })))
-    const cut = Object.assign(document.createElement('button'), { type: 'button', textContent: '끊기', onclick: () => run(() => api.webKick(c.id)) })
+    setText(device, c.device); setText(ip, c.ip); setText(when, c.isNow ? '접속 중' : ago(c.seconds))
     cut.setAttribute('aria-label', `${c.device} ${c.ip} 끊기`)
-    row.append(cut)
-    return row
-  }))
+  })
+}
+
+function clientRow(id) {
+  const row = document.createElement('li')
+  row.append(...['span', 'span', 'span'].map(tag => document.createElement(tag)),
+    Object.assign(document.createElement('button'), { type: 'button', textContent: '끊기', onclick: () => run(() => api.webKick(id)) }))
+  return row
 }
 
 async function watch() {

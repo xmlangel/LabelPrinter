@@ -4,6 +4,7 @@ import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
 import { api, isWeb } from './api.js'
+import { showRows, setText } from './rows.js'
 import { clipImage, clipList, clipText, clipThumb, trimmed } from './art.js'
 import { frameList } from './frames.js'
 import { BARCODES, barcodeHint } from '../core/barcode.js'
@@ -20,6 +21,8 @@ const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}
 let status = null, statusError = '', lastTape = null, label = null, isPrinting = false, message = ''
+const CANCELED = '인쇄를 취소했습니다.'
+let notice = '' // 직접 한 일의 결과. message 가 이것과 같으면 오류로 보이지 않게 한다
 let clips = [], arts = [] // arts: 글자 옆에 넣는 것 [{ image, name, side, isPhoto } 또는 { type, text, name, side }]
 let frames = [], frame = '', pick = 'clips' // frame: 고른 테두리의 id, pick: 오른쪽에 보여 줄 목록
 let zoom = null, shownZoom = FULL // zoom 이 null 이면 페이지 맞춤
@@ -91,6 +94,7 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   const tiny = label?.isTiny ? ' · 글자가 작아 읽기 어려울 수 있습니다' : ''
   $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${refit}${missing}${tiny}` : ''
   $('error').textContent = error || message
+  $('error').className = !error && message && message === notice ? 'note' : ''
   updatePrint()
 }
 
@@ -659,21 +663,32 @@ async function readJobs() {
   showJobs()
 }
 
+const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent })
+
+function jobRow(id) {
+  const row = make('li', ''), what = make('span', 'what'), cut = make('button', '', '취소')
+  what.append(make('span', ''), make('small', ''))
+  cut.onclick = () => cancelJob(id)
+  row.append(what, make('span', 'state'), cut)
+  return row
+}
+
+async function cancelJob(id) {
+  if (jobs.find(j => j.id === id)?.isMine) notice = CANCELED
+  await report(() => api.cancelPrint(id).catch(e => { notice = ''; throw e }))
+  readJobs()
+}
+
 function showJobs() {
   $('queue').hidden = !jobs.length
-  $('queueTitle').textContent = `인쇄 대기열 ${jobs.length}건`
-  $('queueList').replaceChildren(...jobs.map((j, i) => {
-    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent })
-    const row = make('li', ''), what = make('span', 'what')
-    what.append(make('span', j.isMine ? 'mine' : '', j.title), make('small', '', `${j.device} · ${j.copies}장`))
-    row.append(what, make('span', j.isPrinting ? 'state now' : 'state', j.isPrinting ? '인쇄 중' : `대기 ${i}번째`))
-    if (j.canCancel) {
-      const b = Object.assign(make('button', '', '취소'), { onclick: () => report(async () => { try { await api.cancelPrint(j.id) } finally { await readJobs() } }) })
-      b.setAttribute('aria-label', `${j.title} 인쇄 취소`)
-      row.append(b)
-    }
-    return row
-  }))
+  setText($('queueTitle'), `인쇄 대기열 ${jobs.length}건`)
+  showRows($('queueList'), jobs, jobRow, (row, j, i) => {
+    const [what, state, cut] = row.children, [title, from] = what.children
+    title.className = j.isMine ? 'mine' : ''; setText(title, j.title)
+    setText(from, `${j.device} · ${j.copies}장`)
+    state.className = j.isPrinting ? 'state now' : 'state'; setText(state, j.isPrinting ? '인쇄 중' : `대기 ${i}번째`)
+    cut.hidden = !j.canCancel; cut.setAttribute('aria-label', `${j.title} 인쇄 취소`)
+  })
   updatePrint()
 }
 
@@ -694,7 +709,7 @@ function updatePrint() {
 }
 
 $('print').onclick = async () => {
-  isPrinting = true; message = ''; updatePrint()
+  isPrinting = true; message = notice = ''; updatePrint()
   const work = api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value), title: titleOf() })
   setTimeout(readJobs, 100) // 앞에 기다리는 것이 있으면 바로 차례를 보여 준다
   try { await work } catch (e) { message = e.message }
