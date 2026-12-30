@@ -397,7 +397,7 @@ function showList() {
   $('artList').replaceChildren(
     ...inlineCodes().map(img => {
       const a = inlineArts.get(img.dataset.art), remove = () => { img.remove(); redraw() }
-      const row = artRow(a, 'inline', to => { img.remove(); setArts([...arts, { ...a, side: to }]) }, [listButton(a, '×', '빼기', remove)])
+      const row = artRow(a, 'inline', to => { const now = inlineArts.get(img.dataset.art); img.remove(); setArts([...arts, { ...now, side: to }]) }, [listButton(a, '×', '빼기', remove)])
       row.append(codeInput(a, text => inlineArts.set(img.dataset.art, { ...inlineArts.get(img.dataset.art), text }), img))
       row.dataset.art = img.dataset.art
       return row
