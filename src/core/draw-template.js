@@ -122,7 +122,9 @@ function drawBarcode(ctx, o, { s }, raw, w, h) {
   if (!th) return
   ctx.font = `${th}px "BR-OCRB", "Courier New", ${KOREAN}`
   ctx.textAlign = o.align === 'CENTER' ? 'center' : 'left'
-  ctx.fillText(code.text, o.align === 'CENTER' ? left + width / 2 : left, h - th * 0.12, width)
+  const at = [code.text, o.align === 'CENTER' ? left + width / 2 : left, h - th * 0.12, width]
+  ctx.lineWidth = dot * 0.7 // 얇은 획이 흑백으로 나뉠 때 끊기면 0 이 C 처럼 보인다
+  ctx.fillText(...at); ctx.strokeText(...at)
 }
 
 /** 줄마다 원래 줄의 글꼴과 크기를 이어받는다. */
