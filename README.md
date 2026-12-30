@@ -4,6 +4,15 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. 맥과 Windows에
 
 ![라벨 만들기 화면. 이미지와 글자, QR을 한 줄에 넣은 모습](docs/images/make.png)
 
+## 이런 데 씁니다
+
+- **집:** 냉장고 보관 날짜, 양념통, 아이 이름표, 전선 구분
+- **사무실:** 서류철, 비품 번호, 회의실 안내
+- **매장:** 와이파이 QR, 개봉한 날짜, 화장실 안내
+- **창고:** 선반 위치 바코드, 상자 내용물, 부품 서랍
+
+쓰는 방법은 [사용설명서](https://github.com/xmlangel/LabelPrinter/wiki)에 화면과 함께 적어 두었습니다.
+
 ## 만든 이유
 
 맥에서 P-touch Editor로 글자를 치다가 방향키로 커서를 옮기면 프로그램이 자꾸 죽었습니다(macOS 27.3, P-touch Editor 5.3.25). 라벨 하나 뽑는데 몇 번씩 다시 켜다가 그냥 하나 만들었습니다.
@@ -176,4 +185,4 @@ L-Boxx와 i-Boxx용 2개는 [rebma-io/brother-label-templates](https://github.co
 
 Brother와 관계없는 개인 프로젝트입니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
 
-최종 갱신: 2026-12-31 03:52 KST
+최종 갱신: 2026-12-31 03:59 KST
