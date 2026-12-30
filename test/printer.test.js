@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Printer } from '../src/core/printer.js'
 import { rasterJob } from '../src/core/raster.js'
 import { parseStatus } from '../src/core/status.js'
-import { findTape, HEAD_PINS, TAPES } from '../src/core/tape.js'
+import { findTape, HEAD_PINS, isPadded, TAPES } from '../src/core/tape.js'
 
 const t18 = findTape(18)
 const reply = ({ mm = 18, e1 = 0, e2 = 0, type = 0, phase = 0 } = {}) => {
@@ -25,6 +25,8 @@ const label = (width = 3, height = 112, v = 1) => ({ width, height, black: new U
 const code = c => e => e.code === c
 
 test('모든 테이프는 헤드 가운데에 놓인다', () => { for (const t of TAPES) assert.equal(t.dots + 2 * t.margin, HEAD_PINS, t.name) })
+
+test('24.5mm보다 짧은 라벨은 빈 테이프가 더 붙는다', () => { assert.deepEqual([80, 173, 174, 400].map(isPadded), [true, true, false, false]) })
 
 test('실물 PT-P700 응답을 읽는다', () => { // 2026-12-31 실측
   const s = parseStatus([0x80, 0x20, 0x42, 0x30, 0x67, 0x30, 0, 0, 0, 0, 0x12, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0, 0])

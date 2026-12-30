@@ -13,5 +13,8 @@ export const TAPES = [
   { mm: 18, dots: 112, margin: 8, pt: 51.2, name: '18mm' },
   { mm: 24, dots: 128, margin: 0, pt: 68, name: '24mm' }
 ]
+export const MIN_TAPE_MM = 24.5 // 헤드와 칼 사이 거리 때문에 이보다 짧은 라벨은 빈 테이프가 붙어 이 길이로 나온다
 export const findTape = mm => TAPES.find(t => t.mm === mm)
 export const lengthMM = width => (width / DPI) * 25.4
+/** 프린터가 짧게 자르지 못해 빈 테이프가 더 붙는 라벨인지 */
+export const isPadded = width => lengthMM(width) < MIN_TAPE_MM
