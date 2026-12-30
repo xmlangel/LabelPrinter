@@ -44,6 +44,7 @@
     "bwip-js": "^4.11.4",
     "fflate": "^0.8.4",
     "koffi": "^3.6.0",
+    "roughjs": "^4.6.6",
     "usb": "^3.3.1"
   },
   "devDependencies": {

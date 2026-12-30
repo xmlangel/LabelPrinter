@@ -31,6 +31,7 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. Mac과 Windows에
 
 - 글자 사이에 QR, 바코드(CODE128), 이미지, 클립아트 넣기. 개수와 줄 수 제한 없음
 - [템플릿 36개](#템플릿)와 클립아트 3,937개 기본 제공
+- [테두리 115개](#테두리-넣기)
 - P-touch에서 만든 `.lbx` 파일 열기
 - 만든 라벨을 저장하고 목록에서 골라 다시 열기
 - 끼워 둔 테이프의 폭과 색 자동 인식
@@ -171,15 +172,23 @@ L-Boxx와 i-Boxx용 2개는 [rebma-io/brother-label-templates](https://github.co
 
 「라벨 만들기」 탭의 글자 칸에서 넣을 곳을 누르고 오른쪽 목록에서 클립아트를 누르면 들어갑니다.
 
+### 테두리 넣기
+
+「라벨 만들기」 탭의 오른쪽 목록에서 「테두리」를 누르고 모양을 고릅니다. 라벨이 길어지면 테두리도 따라 늘어납니다. 「장식」 테두리는 12mm 이상 테이프에서 쓸 수 있습니다.
+
+![테두리를 두른 라벨 28가지](docs/images/frames.png)
+
 ### P-touch 클립아트 넣기
 
-P-touch 내장 클립아트를 사용한 파일은 클립아트가 공백으로 표시됩니다. Brother 저작물이라 앱에 넣지 않았기 때문입니다. 테두리도 마찬가지입니다. 아래 방법으로 P-touch에 있는 클립아트를 그림 파일로 바꿔 넣어야 합니다.
+P-touch 내장 클립아트를 사용한 파일은 클립아트가 공백으로 표시됩니다. Brother 저작물이라 앱에 넣지 않았기 때문입니다. 아래 방법으로 P-touch에 있는 클립아트를 그림 파일로 바꿔 넣어야 합니다.
 
 1. P-touch Editor에서 클립아트를 크게 띄우고 화면을 캡처해 PNG로 저장합니다. 맥은 ⌘⇧4, Windows는 Win+Shift+S를 누릅니다.
 2. P-touch Editor에서 `.lbx` 파일을 열어 클립아트를 지우고, 그 위치에 저장한 PNG 그림을 넣은 뒤 다시 저장합니다.
 3. 앱의 「템플릿」 탭에서 「파일 추가」를 눌러 저장한 `.lbx` 파일을 고릅니다.
 
 새 라벨에 넣을 때는 2번과 3번 대신 「라벨 만들기」 탭에서 「이미지」를 누르고 PNG 파일을 고르면 됩니다.
+
+P-touch 테두리는 네모, 점선, 별 같은 일반적인 모양 25가지만 비슷하게 그려서 보여 줍니다. 나머지는 공백입니다.
 
 ## 출처
 
@@ -193,10 +202,19 @@ P-touch 내장 클립아트를 사용한 파일은 클립아트가 공백으로 
 | [Material Design Icons 7.4.47](https://github.com/Templarian/MaterialDesign) | Pictogrammers | [Apache 2.0](assets/clips/materialdesignicons-LICENSE.txt) |
 | [Unicode CLDR 48](https://github.com/unicode-org/cldr-json) (한글 이름과 검색어) | Unicode | [Unicode License](assets/clips/CLDR-LICENSE.txt) |
 
+테두리는 직접 그린 53개와 아래 오픈소스로 만들었습니다. 그림마다 원본 주소는 [테두리 그림의 출처](assets/frames/SOURCES.md)에 있습니다.
+
+| 이름 | 만든 곳 | 라이선스 |
+|---|---|---|
+| [Fantasy UI Borders](https://opengameart.org/content/fantasy-ui-borders) (모서리 장식 32개) | Kenney | [CC0 1.0](assets/frames/kenney-LICENSE.txt) |
+| [Openclipart](https://github.com/cyanidecupcake/openclipart-svg) (장식 12개) | Arvin61r58, GR8DAN 외 | [CC0 1.0](assets/frames/CC0-1.0.txt) |
+| [FreeSVG](https://freesvg.org) (장식 12개) | OpenClipart | [CC0 1.0](assets/frames/CC0-1.0.txt) |
+| [Rough.js](https://github.com/rough-stuff/rough) (손그림 6개) | Preet Shihn | [MIT](assets/frames/roughjs-LICENSE.txt) |
+
 ## 라이선스
 
 [GPL-3.0](LICENSE). 원본인 RolandWarburton/ptouch-print와 같습니다.
 
 Brother와 관계없는 개인 프로젝트입니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
 
-최종 갱신: 2026-12-31 04:18 KST
+최종 갱신: 2026-12-31 04:35 KST

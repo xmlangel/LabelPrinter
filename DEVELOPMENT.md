@@ -30,6 +30,6 @@ Windows의 npm 11에서 실행 파일이 안 만들어지면 설치 스크립트
 npm install-scripts approve electron koffi electron-winstaller
 ```
 
-템플릿과 클립아트 목록은 `tools/build-templates.py`와 `tools/build-clips.py`로 다시 만들 수 있습니다.
+템플릿, 클립아트, 테두리 목록은 `tools/build-templates.py`, `tools/build-clips.py`, `tools/build-frames.py`로 다시 만들 수 있습니다.
 
-최종 갱신: 2026-12-31 03:52 KST
+최종 갱신: 2026-12-31 04:35 KST

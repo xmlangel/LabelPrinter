@@ -4,7 +4,7 @@
 <title>Label Printer</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' blob: data:">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{ "imports": { "bwip-js": "app://local/node_modules/bwip-js/dist/bwip-js.mjs" } }</script>
+<script type="importmap">{ "imports": { "bwip-js": "app://local/node_modules/bwip-js/dist/bwip-js.mjs", "roughjs": "app://local/node_modules/roughjs/bundled/rough.esm.js" } }</script>
 <body>
 <aside>
   <nav id="modes" role="tablist">
@@ -19,6 +19,7 @@
     <section data-for="text"><span class="cap">글자</span><div id="text" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="글자" data-hint="라벨에 넣을 글자"></div></section>
     <section data-for="text"><div id="artBox"><div id="artAdd" role="group" aria-label="함께 넣기"><button id="addQR">QR</button><button id="addBarcode">바코드</button><button id="addImage">이미지</button><input id="artInput" type="file" accept="image/*" multiple hidden></div><label class="line">넣을 자리<select id="artPlace"><option value="inline">커서 자리</option><option value="left">글자 왼쪽에 크게</option><option value="right">글자 오른쪽에 크게</option><option value="both">글자 양쪽에 크게</option></select></label><p id="artHint">글자 칸에서 넣을 곳을 누른 뒤 위 버튼이나 오른쪽 클립아트를 누르세요. 지울 때는 글자처럼 지웁니다.</p><ol id="artList"></ol>
       <div id="artSet" hidden><label id="artScaleBox">그림 크기 <output id="artScaleOut"></output><input id="artScale" type="range" min="30" max="100" value="100"></label><button id="artOff">모두 빼기</button></div></div></section>
+    <section data-for="text"><div id="frameRow" class="line"><span class="cap">테두리</span><span id="frameName"></span><button id="framePick">고르기</button><button id="frameOff">빼기</button></div></section>
     <section data-for="text"><label>글꼴<select id="font"></select></label><label class="check"><input id="bold" type="checkbox" checked>굵게</label></section>
     <section data-for="text"><label>글자 크기 <output id="scaleOut"></output><input id="scale" type="range" min="40" max="100" value="100"></label><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center" selected>가운데</option><option value="right">오른쪽</option></select></label></section>
     <section data-for="text"><label>좌우 여백 <output id="marginOut"></output><input id="margin" type="range" min="0" max="20" value="2"></label></section>
@@ -36,11 +37,13 @@
   <div id="stage"><div id="label"><canvas id="canvas"></canvas></div><p id="empty" hidden></p></div>
   <div id="view" role="group" aria-label="미리보기 크기"><button id="fit">페이지 맞춤</button><button id="zoomOut" aria-label="작게">−</button><output id="zoomNow"></output><button id="zoomIn" aria-label="크게">+</button></div>
   <p id="info"></p><p id="error" role="alert"></p>
+  <div id="picks" role="tablist" data-for="text"><button role="tab" data-pick="clips">클립아트</button><button role="tab" data-pick="frames">테두리</button></div>
   <div id="clips" class="gallery" data-for="text">
     <div class="filters"><input id="clipSearch" type="search" placeholder="클립아트 이름이나 분류로 찾기"></div>
     <p class="hint" id="clipHead"><strong id="clipNow"></strong><span id="clipCount"></span></p>
     <div id="clipBody"><nav id="clipIndex" aria-label="클립아트 분류"></nav><div id="clipGrid" class="grid"></div></div>
   </div>
+  <div id="frames" class="gallery" data-for="text"><p id="frameCount" class="hint"></p><div id="frameGrid" class="grid"></div></div>
   <div id="gallery" class="gallery" data-for="template">
     <div id="filters" class="filters">
       <select id="lang" aria-label="템플릿 종류"></select><select id="width" aria-label="테이프 폭"></select><select id="category" aria-label="분류"></select>

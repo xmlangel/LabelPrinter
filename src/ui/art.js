@@ -1,4 +1,6 @@
 // 클립아트와 테두리. 오픈소스 클립아트는 앱에 들어 있고(assets/clips), P-touch 의 것은 예전에 가져온 컴퓨터에만 있다. 글꼴로 된 클립아트는 글자로 그린다.
+import { drawFrame, drawnFrame } from '../core/frames.js'
+
 const OPEN = 'app://local/assets/clips/'
 const OPEN_FONTS = { 'Label Noto Emoji': ['NotoEmoji.ttf', '300 700'], 'Label Material Icons': ['materialdesignicons.woff2', '400'] }
 for (const [family, [file, weight]] of Object.entries(OPEN_FONTS)) document.fonts.add(new FontFace(family, `url("${OPEN}${file}")`, { weight }))
@@ -47,11 +49,19 @@ export async function trimmed(image) {
   return r < 0 ? image : createImageBitmap(ctx.canvas, l, t, r - l + 1, b - t + 1)
 }
 
+// P-touch 의 일반적인 선과 무늬는 그림이 없는 컴퓨터에서 직접 그린 테두리로 대신한다. [테두리, 선 굵기(그림의 점)]
+const PLAIN = {
+  SIMPLE: { 0: ['box', 4], 1: ['box', 8], 2: ['box', 14], 3: ['round', 4], 4: ['round', 8], 5: ['round', 14], 6: ['double', 4], 7: ['double', 6], 8: ['double-out', 4], 9: ['dots', 4], 10: ['dash', 8], 11: ['dash-thick', 5], 12: ['rule-slant', 5], 14: ['rule-double', 5], 16: ['rule-diamond', 5], 17: ['rule-square', 6], 19: ['rule-scallop', 4], 20: ['rule-zigzag', 4] },
+  THIN: { 0: ['zigzag', 2], 3: ['lattice', 3], 5: ['stripes', 4], 6: ['stars', 3], 10: ['checker', 4], 14: ['double-in', 4], 15: ['double-round', 4] }
+}
+
 /** 테두리를 w × h pt 크기에 맞춘다. 양 끝은 그대로 두고 가운데 길이만 달라진다. */
 async function frameImage({ category, style }, w, h) {
   const isFixed = !category.startsWith('SPECIAL'), ratio = w / h
   if (isFixed) { // 두께가 정해져 있다. 네 귀퉁이를 잘라 붙인다
-    const image = await bitmapOf(`frames/${category}-${style}.png`), W = Math.round(w * PX), H = Math.round(h * PX), ctx = canvas(W, H)
+    const W = Math.round(w * PX), H = Math.round(h * PX), ctx = canvas(W, H), plain = PLAIN[category]?.[style]
+    const image = await bitmapOf(`frames/${category}-${style}.png`).catch(e => { if (!plain) throw e })
+    if (!image) { drawFrame(ctx, drawnFrame(plain[0]), 0, W, H, plain[1]); return ctx.canvas.transferToImageBitmap() }
     const cw = Math.min(Math.ceil(W / 2), image.width / 2), ch = Math.min(Math.ceil(H / 2), image.height / 2)
     if (W > image.width || H > image.height) ctx.drawImage(image, image.width / 2 - 1, 0, 2, image.height, 0, 0, W, H) // 견본보다 크면 가운데를 늘린다
     for (const right of [0, 1]) for (const low of [0, 1]) ctx.drawImage(image, right ? image.width - cw : 0, low ? image.height - ch : 0, cw, ch, right ? W - cw : 0, low ? H - ch : 0, cw, ch)

@@ -2,6 +2,7 @@
 import { encode } from './barcode.js'
 import { dithered, fillLetters, newCanvas, toBitmap } from './canvas.js'
 import { fail } from './errors.js'
+import { drawFrame, frameSpace } from './frames.js'
 import { DPI } from './tape.js'
 
 export const DEFAULT_STYLE = { font: '', isBold: true, scale: 1, align: 'center', marginMM: 2, artScale: 1 }
@@ -9,21 +10,24 @@ export const CLIP = '\uFFFC' // 글자 사이에 넣은 그림, 바코드, QR �
 const GAP = 0.12, SAMPLE = '힣꿇Ågj|' // 줄마다 크기가 달라지지 않도록 기준 글자로 높이를 잰다
 export const dots = mm => Math.round((mm / 25.4) * DPI)
 
-/** 그림, 바코드, QR 은 글자 왼쪽이나 오른쪽에 놓고, 글자가 없으면 그것만 차례대로 놓는다. */
-export function drawSimple({ text, inline, arts = [] }, style, tape) {
+/** 그림, 바코드, QR 은 글자 왼쪽이나 오른쪽에 놓고, 글자가 없으면 그것만 차례대로 놓는다. frame 이 있으면 모두 테두리 안에 넣는다. */
+export function drawSimple({ text, inline, arts = [], frame }, style, tape) {
   // arts: { type: 'barcode' | 'qr', text, side } 또는 { image, isPhoto, side }
-  const pieces = arts.filter(a => a.image || a.text.trim()).map(a => ({ side: a.side, ...PIECE[a.type ?? 'art'](a, style, tape.dots) }))
-  const t = !pieces.length || text.trim() ? textBlock(text, style, tape.dots, inline) : null
+  const space = frame ? frameSpace(frame, tape.dots) : { left: 0, right: 0, top: 0, bottom: 0 }, height = tape.dots - space.top - space.bottom
+  const pieces = arts.filter(a => a.image || a.text.trim()).map(a => ({ side: a.side, ...PIECE[a.type ?? 'art'](a, style, height) }))
+  const t = !pieces.length || text.trim() ? textBlock(text, style, height, inline) : null
   const on = side => pieces.filter(p => p.side === side || p.side === 'both')
   const row = t ? [...on('left'), t, ...on('right')] : pieces
-  const margin = dots(style.marginMM), gap = Math.round(tape.dots * 0.1), at = []
-  let x = Math.max(margin, row[0].edge ?? 0)
+  const margin = dots(style.marginMM), gap = Math.round(height * 0.1), at = []
+  let x = frame ? margin + space.left + (row[0].edge ?? 0) : Math.max(margin, row[0].edge ?? 0)
   row.forEach((p, i) => {
     if (i) x += Math.max(gap, p.quiet ?? 0, row[i - 1].quiet ?? 0) // 바코드와 QR 은 옆이 비어 있어야 읽힌다
     at.push(x); x += p.width
   })
-  const ctx = newCanvas(x + Math.max(margin, row.at(-1).edge ?? 0), tape.dots)
-  row.forEach((p, i) => p.draw(ctx, at[i], 0))
+  const last = row.at(-1).edge ?? 0, width = x + (frame ? last + space.right + margin : Math.max(margin, last))
+  const ctx = newCanvas(width, tape.dots)
+  if (frame) drawFrame(ctx, frame, margin, width - 2 * margin, tape.dots)
+  row.forEach((p, i) => p.draw(ctx, at[i], space.top))
   return { ...toBitmap(ctx), isTiny: t?.isTiny }
 }
 

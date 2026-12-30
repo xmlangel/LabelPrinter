@@ -137,6 +137,22 @@ dialog p { word-break: keep-all }
 .ends { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px }
 .ends button { height: var(--base) }
 
+/* 클립아트와 테두리 가운데 고르기 */
+#picks { flex: none; display: flex; gap: 4px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
+#picks button { height: var(--small) }
+#picks button[aria-selected=true] { border-color: var(--accent); background: var(--accent); box-shadow: none; color: #fff }
+#picks ~ #clips, #picks ~ #frames { margin-top: 0; padding-top: 8px; border-top: 0 }
+
+/* 테두리 */
+#frameRow { margin-bottom: 12px }
+#frameName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+#frameRow button { height: var(--small); padding: 0 8px }
+#frameGrid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); grid-auto-rows: auto; align-content: start }
+#frameGrid button { height: 88px }
+#frameGrid canvas { outline: 0 }
+#frameGrid h3 { grid-column: 1 / -1; margin-top: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600 }
+#frameGrid h3:first-child { margin-top: 0 }
+
 /* 클립아트 */
 #clipHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
 #clipNow { color: var(--accent); font-size: 14px; font-weight: 600 }

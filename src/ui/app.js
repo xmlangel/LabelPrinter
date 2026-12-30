@@ -4,6 +4,7 @@ import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
 import { clipImage, clipList, clipText, clipThumb, trimmed } from './art.js'
+import { frameList } from './frames.js'
 import { packArt, unpackArt } from './keep.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
@@ -17,6 +18,7 @@ const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 let mode = 'template', items = [], selected = null, values = {}
 let status = null, statusError = '', lastTape = null, label = null, isPrinting = false, message = ''
 let clips = [], arts = [] // arts: 글자 옆에 넣는 것 [{ image, name, side, isPhoto } 또는 { type, text, name, side }]
+let frames = [], frame = '', pick = 'clips' // frame: 고른 테두리의 id, pick: 오른쪽에 보여 줄 목록
 let zoom = null, shownZoom = FULL // zoom 이 null 이면 페이지 맞춤
 
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text })
@@ -29,6 +31,7 @@ function setMode(next) {
   mode = next
   for (const b of $('modes').children) b.setAttribute('aria-selected', b.dataset.mode === mode)
   for (const e of document.querySelectorAll('[data-for]')) e.hidden = !e.dataset.for.split(' ').includes(mode)
+  showPick()
   redraw()
 }
 
@@ -44,7 +47,9 @@ function makeLabel() {
   if (!typed.text.trim() && !arts.some(isReady)) return null
   if (mode === 'saved') return null
   const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value), artScale: $('artScale').value / 100 }
-  return drawSimple({ ...typed, arts }, style, tape())
+  const chosen = frames.flatMap(g => g.frames).find(f => f.id === frame)
+  if (chosen?.min > tape().dots) throw new Error(`「${chosen.name}」 테두리는 ${TAPES.find(t => t.dots >= chosen.min).name} 이상 테이프에 쓸 수 있습니다.`)
+  return drawSimple({ ...typed, arts, frame: chosen }, style, tape())
 }
 
 function redraw() {
@@ -304,6 +309,34 @@ function addClips() {
   }))
 }
 
+// 테두리
+
+function showPick() {
+  for (const b of $('picks').children) b.setAttribute('aria-selected', b.dataset.pick === pick)
+  for (const id of ['clips', 'frames']) $(id).hidden = mode !== 'text' || id !== pick
+}
+
+async function loadFrames() {
+  frames = await frameList()
+  $('frameCount').textContent = `테두리 ${frames.reduce((a, g) => a + g.frames.length, 0)}개. 한 번 더 누르면 빠집니다.`
+  $('frameGrid').replaceChildren(...frames.flatMap(g => [Object.assign(document.createElement('h3'), { textContent: `${g.title} · ${g.frames.length}개` }), ...g.frames.map(f => {
+    const b = document.createElement('button'), pic = document.createElement('span'), name = document.createElement('span'), c = document.createElement('canvas')
+    paint(c, drawSimple({ text: '가나다', frame: f }, { ...DEFAULT_STYLE, marginMM: 0 }, findTape(18)), '#ffffff', '#111111')
+    b.dataset.id = f.id; b.title = f.name; pic.className = 'pic'; name.className = 'name'; name.textContent = f.name
+    pic.append(c); b.append(pic, name); b.onclick = () => setFrame(frame === f.id ? '' : f.id)
+    return b
+  })]))
+  setFrame(frame)
+}
+
+function setFrame(id) {
+  frame = id; message = ''
+  $('frameName').textContent = frames.flatMap(g => g.frames).find(f => f.id === id)?.name ?? '없음'
+  $('frameOff').disabled = !id
+  for (const b of $('frameGrid').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === id)
+  redraw()
+}
+
 const SIDES = { inline: '커서', left: '왼쪽', right: '오른쪽', both: '양쪽' }
 let adding = Promise.resolve() // 빠르게 여러 개를 눌러도 누른 차례대로 넣는다
 
@@ -467,7 +500,7 @@ let savedItems = [], opened = {} // opened: 탭마다 지금 열려 있는 라�
 function contentOf(at) {
   if (at === 'template') return selected && { mode: at, tapeMM: tape().mm, template: { id: selected.item.id, lang: selected.item.lang, name: selected.item.name }, values, ownMargin: $('ownMargin').checked, side: $('tplSide').value }
   const { text, inline } = readText(true)
-  return { mode: at, tapeMM: tape().mm, text, inline: inline.map(packArt), arts: arts.map(packArt), isBold: $('bold').checked, style: Object.fromEntries(KEPT.map(id => [id, $(id).value])) }
+  return { mode: at, tapeMM: tape().mm, text, inline: inline.map(packArt), arts: arts.map(packArt), frame, isBold: $('bold').checked, style: Object.fromEntries(KEPT.map(id => [id, $(id).value])) }
 }
 
 /** 테이프 폭은 프린터를 따라 저절로 바뀌므로 고친 것으로 보지 않는다. */
@@ -519,7 +552,7 @@ const openSaved = name => report(async () => {
     if (![...$('font').options].some(o => o.value === c.style.font)) $('font').append(option(c.style.font, c.style.font)) // 글꼴 목록을 아직 읽는 중일 수 있다
     for (const [id, v] of Object.entries(c.style)) $(id).value = v
     $('bold').checked = c.isBold
-    writeText(c.text, inline); setArts(side)
+    writeText(c.text, inline); setArts(side); setFrame(c.frame ?? '')
   }
   opened[at] = { name, key: contentKey(contentOf(at)) }
   setMode(at)
@@ -615,6 +648,9 @@ $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
 for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode) }
 for (const id of ['text', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
+for (const b of $('picks').children) b.onclick = () => { pick = b.dataset.pick; showPick(); moreClips(); showWhere() }
+$('framePick').onclick = () => { pick = 'frames'; showPick(); $('frameGrid').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }) }
+$('frameOff').onclick = () => setFrame('')
 $('fit').onclick = () => setZoom(null)
 $('zoomOut').onclick = () => setZoom(shownZoom / STEP)
 $('zoomIn').onclick = () => setZoom(shownZoom * STEP)
@@ -626,6 +662,8 @@ new ResizeObserver(() => { redraw(); moreClips() }).observe(document.querySelect
 new ResizeObserver(() => { moreClips(); showWhere() }).observe($('clipGrid'))
 setMode('template')
 setArts([])
+setFrame('')
+report(loadFrames)
 report(loadSaved)
 loadLibrary().catch(e => { message = e.message; redraw() })
 poll()
