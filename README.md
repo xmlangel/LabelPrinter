@@ -1,8 +1,14 @@
-# 꿀밤 라벨
+# Label Printer
 
 Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 코드로 동작하며, P-touch Editor가 없어도 쓸 수 있습니다.
 
-최종 갱신: 2026-12-31 02:48 KST
+최종 갱신: 2026-12-31 03:13 KST
+
+![라벨 만들기 화면. 이미지와 글자, QR을 한 줄에 넣은 모습](docs/images/make.png)
+
+## 만든 이유
+
+맥에서 Brother P-touch Editor로 라벨을 만들 때, 글자를 입력하다가 커서(방향키)를 누르면 프로그램이 자꾸 종료됐습니다. macOS 27.3과 P-touch Editor 5.3.25에서 겪은 일입니다. 그래서 P-touch Editor 없이 라벨을 만들고 인쇄할 수 있는 앱을 직접 만들었습니다.
 
 ## 기능
 
@@ -14,6 +20,20 @@ Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 
 - 여러 장 이어서 인쇄(20장까지): 앞쪽 빈 테이프가 첫 장에만 나옵니다.
 - 앞 여백 자르기 켬/끔: 끄면 빈 테이프 약 24mm가 라벨 앞에 붙어 나옵니다.
 
+## 만든 라벨
+
+아래 세 라벨은 18mm 테이프용으로 만든 미리보기입니다. 차례대로 글자 왼쪽에 QR을 크게 넣은 라벨, 글자 옆에 바코드를 넣은 라벨, 이미지와 글자, QR을 한 줄에 넣은 라벨입니다.
+
+<img src="docs/images/label-qr.png" alt="QR과 두 줄 글자가 있는 라벨" height="120">
+
+<img src="docs/images/label-barcode.png" alt="창고 A-12 글자와 바코드가 있는 라벨" height="120">
+
+<img src="docs/images/label-image.png" alt="꽃 그림과 화분 물 주기 글자, QR이 있는 라벨" height="120">
+
+저장한 라벨은 목록에서 골라 다시 열 수 있습니다.
+
+![저장한 라벨 목록 화면](docs/images/saved.png)
+
 ## 실행과 빌드
 
 ```bash
@@ -21,8 +41,8 @@ npm install
 npm start          # 실행
 npm test           # 테스트
 npm run check      # 모든 템플릿을 그려 P-touch가 그린 그림과 비교
-npm run dist:mac   # dist/mac-arm64/GgulbamLabel.app
-npm run dist:win   # dist/GgulbamLabel-<버전>-win.zip
+npm run dist:mac   # dist/mac-arm64/Label Printer.app
+npm run dist:win   # dist/LabelPrinter-<버전>-win.zip
 ```
 
 맥에서 Windows용을 빌드할 때는 Windows용 모듈을 먼저 설치합니다. 버전은 `koffi`와 같아야 합니다.
@@ -32,6 +52,16 @@ npm install --no-save --force @koromix/koffi-win32-x64@<koffi 버전>
 ```
 
 실행 파일 이름은 영문으로 둡니다. 한글 이름으로 빌드한 맥 앱은 시작하자마자 종료됐습니다.
+
+Windows의 npm 11에서는 설치 스크립트가 막혀 실행 파일이 만들어지지 않을 수 있습니다. 그때는 아래 명령을 한 번 실행한 뒤 다시 설치합니다.
+
+```bash
+npm install-scripts approve electron koffi electron-winstaller
+```
+
+## 프린터를 찾지 못할 때
+
+프린터의 Editor Lite 버튼에 초록 불이 켜져 있으면 컴퓨터가 프린터를 저장 장치로 인식하므로 앱에서 인쇄할 수 없습니다. 불이 꺼질 때까지 버튼을 몇 초간 누르세요.
 
 ## 템플릿
 
@@ -43,14 +73,14 @@ P-touch Editor가 설치된 맥에서 `npm run templates`를 실행하면 템플
 
 템플릿, 글꼴, 클립아트, 테두리의 저작권은 Brother와 각 권리자에게 있으므로 저장소와 배포 파일에 넣지 않습니다.
 
-## 확인하지 못한 것
+## 원본 출처
 
-- Windows에서 실제 프린터 연결
-- 이 앱으로 하는 실물 인쇄와 앞 여백 자르기를 껐을 때의 절단 위치
-- 여러 장을 이어서 인쇄할 때 라벨 사이의 절단
+- [RolandWarburton/ptouch-print](https://github.com/RolandWarburton/ptouch-print)(GPL-3.0): 이 앱의 출발점입니다. PT-P700으로 보내는 인쇄 명령을 참고해 JavaScript로 다시 작성했습니다.
+- [ptouch-print](https://git.familie-radermacher.ch/linux/ptouch-print.git)(Dominic Radermacher): 이름이 같은 별개의 프로젝트입니다. 테이프 색과 상태값을 확인할 때 참고했습니다.
+- [Brother PT-P700 래스터 명령 문서](https://download.brother.com/welcome/docp000771/cv_ptp700_jpn_raster_101.pdf): 프린터의 상태값과 오류 코드를 이 문서와 대조했습니다.
 
 ## 라이선스
 
-[GPL-3.0](LICENSE)입니다. 이 앱을 만들 때 참고한 [RolandWarburton/ptouch-print](https://github.com/RolandWarburton/ptouch-print)와 같은 라이선스이며, 프린터 명령은 [ptouch-print](https://git.familie-radermacher.ch/linux/ptouch-print.git)를 참고했습니다.
+원본인 RolandWarburton/ptouch-print와 같은 [GPL-3.0](LICENSE)입니다.
 
 Brother가 만들거나 보증하는 앱이 아닙니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
