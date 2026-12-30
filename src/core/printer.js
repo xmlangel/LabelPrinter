@@ -12,14 +12,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
  * 맥과 윈도우는 open 만 다르다.
  */
 export class Printer {
-  #open; #statusMs; #printMs; #queue = Promise.resolve()
+  #open; #statusMs; #printMs; #queue = Promise.resolve(); #hasHeld = false
 
   constructor(open, { statusMs = 3000, printMs = 30000 } = {}) { this.#open = open; this.#statusMs = statusMs; this.#printMs = printMs }
 
   status() { return this.#exclusive(t => this.#query(t)) }
 
-  /** 상태를 확인하고 copies 장을 이어서 인쇄한다. 이어서 인쇄하면 앞쪽 빈 테이프가 첫 장에만 나온다. 실패해도 다시 보내지 않는다(중복 인쇄 방지). */
-  print(image, tape, { isPrecut, copies = 1 } = {}) {
+  /** 상태를 확인하고 copies 장을 이어서 인쇄한다. 이어서 인쇄하면 앞쪽 빈 테이프가 첫 장에만 나온다. 실패해도 다시 보내지 않는다(중복 인쇄 방지).
+   * isHeld 이면 마지막 장이 프린터 안에 남고, 다음 인쇄가 그 뒤를 잘라 내보낸다. */
+  print(image, tape, { isPrecut, copies = 1, isHeld = false } = {}) {
     if (!Number.isInteger(copies) || copies < 1 || copies > MAX_COPIES) return Promise.reject(fail('badInput', `매수는 1～${MAX_COPIES}장으로 넣으세요.`))
     if (!image.black.some(Boolean)) return Promise.reject(fail('empty'))
     if (image.height !== tape.dots || image.black.length !== image.width * image.height) {
@@ -31,10 +32,12 @@ export class Printer {
       if (st.hasError) throw fail('printer', `프린터 오류: ${st.errors.join(', ')}`)
       if (!findTape(st.tapeMM)) throw fail('unsupportedTape', st.tapeMM ? `${st.tapeMM}mm 테이프는 지원하지 않습니다.` : '테이프가 없습니다.')
       if (st.tapeMM !== tape.mm) throw fail('tapeMismatch', `${tape.name} 라벨인데 ${findTape(st.tapeMM).name} 테이프가 끼워져 있습니다.`)
+      const isCut = isPrecut || this.#hasHeld // 안에 남은 라벨과 붙어 나오지 않게 한다
+      this.#hasHeld = isHeld
       for (let page = 0; page < copies; page++) {
         const isLast = page === copies - 1
         try {
-          try { await t.write(rasterJob(image, tape, st.mediaType, { isPrecut, page, isLast })) } catch { throw fail('unconfirmed') } // 일부가 이미 전송됐을 수 있다
+          try { await t.write(rasterJob(image, tape, st.mediaType, { isPrecut: isCut, page, isLast, isHeld })) } catch { throw fail('unconfirmed') } // 일부가 이미 전송됐을 수 있다
           await this.#waitForPrint(t, isLast)
         } catch (e) {
           // 완료 응답은 실제로 다 찍히기 전에 오므로 몇 장이 나왔는지 단정하지 않는다

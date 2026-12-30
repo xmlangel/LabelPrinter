@@ -17,9 +17,9 @@ async function call(name, body, query = '') {
 
 const web = {
   /** 보낸 뒤 끝날 때까지 결과를 묻는다. */
-  print: async ({ width, height, black }, tape, { isPrecut, copies, title }) => {
+  print: async ({ width, height, black }, tape, { isPrecut, isHeld, copies, title }) => {
     const job = [...crypto.getRandomValues(new Uint32Array(4))].join('-')
-    await call('print', black, `?${new URLSearchParams({ job, width, height, tape, precut: isPrecut, copies, title })}`)
+    await call('print', black, `?${new URLSearchParams({ job, width, height, tape, precut: isPrecut, held: isHeld, copies, title })}`)
     for (let misses = 0; ;) {
       await new Promise(r => setTimeout(r, ASK_MS))
       try { if (await call('printed', '', `?job=${job}`)) return; misses = 0 } catch (e) {

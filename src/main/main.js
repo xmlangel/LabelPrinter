@@ -76,10 +76,10 @@ async function readStatus() {
 const actionsFor = ({ id, device }) => ({
   version: () => app.getVersion(),
   status: readStatus,
-  async print(image, tapeMM, { isPrecut, copies = 1, title } = {}) {
+  async print(image, tapeMM, { isPrecut, isHeld, copies = 1, title } = {}) {
     const tape = findTape(tapeMM)
     if (!tape || !(image?.black instanceof Uint8Array)) throw fail('badInput', '인쇄할 라벨이 올바르지 않습니다.')
-    return queue.add([image, tape, { isPrecut: isPrecut !== false, copies }], { owner: id, device, title, copies })
+    return queue.add([image, tape, { isPrecut: isPrecut !== false, isHeld: isHeld === true, copies }], { owner: id, device, title, copies })
   },
   queue: () => queue.list(id),
   cancelPrint: job => queue.cancel(job, id),

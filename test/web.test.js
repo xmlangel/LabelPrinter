@@ -64,9 +64,9 @@ test('같은 인쇄 요청이 두 번 와도 한 번만 인쇄한다', async t =
   const { ask, cookie, prints } = await setup(t), headers = { cookie: await cookie() }
   const one = { method: 'POST', headers, body: Buffer.from([1, 0]) }, to = '/api/print?job=a&width=2&height=1&tape=18&precut=false&copies=3'
   await Promise.all([ask(to, one), ask(to, one)])
-  assert.deepEqual(prints, [[{ width: 2, height: 1, black: new Uint8Array([1, 0]) }, 18, { isPrecut: false, copies: 3, title: '' }]])
-  await ask(to.replace('job=a', 'job=b'), one)
-  assert.equal(prints.length, 2)
+  assert.deepEqual(prints, [[{ width: 2, height: 1, black: new Uint8Array([1, 0]) }, 18, { isPrecut: false, isHeld: false, copies: 3, title: '' }]])
+  await ask(to.replace('job=a', 'job=b&held=true'), one)
+  assert.deepEqual([prints.length, prints[1][2].isHeld], [2, true])
 })
 
 test('인쇄는 접수만 하고 바로 답하며, 결과는 따로 묻는다', async t => {

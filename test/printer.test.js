@@ -97,6 +97,18 @@ test('여러 장은 한 작업으로 이어서 보낸다', async () => {
   }
 })
 
+test('마지막 라벨을 남기면 다음 인쇄가 앞을 잘라 내보낸다', async () => {
+  const opened = [], ready = [fake([reply(), ...done(), ...done()]), fake([reply(), ...done()]), fake([reply(), ...done()])]
+  const p = new Printer(async () => { opened.push(ready.shift()); return opened.at(-1) }, { statusMs: 200, printMs: 300 })
+  await p.print(label(), t18, { copies: 2, isPrecut: false, isHeld: true })
+  await p.print(label(), t18, { isPrecut: false })
+  await p.print(label(), t18, { isPrecut: false })
+  const jobs = opened.flatMap(t => t.written.slice(1))
+  assert.deepEqual(jobs.map(parts), [[0, 0, 0x0c], [1, 0x40, 0x0c], [0, 0x40, 0x1a], [0, 0, 0x1a]]) // 남긴 뒤에는 앞을 자르고, 그다음부터는 고른 대로 한다
+  assert.deepEqual([...jobs[1]].slice(21, 25), [0x1b, 0x69, 0x4b, 0])
+  assert.deepEqual([...jobs[2]], [...rasterJob(label(), t18, 1)]) // 남은 라벨을 내보내는 작업은 실물로 확인된 명령과 같다
+})
+
 test('수신 대기 알림이 없거나 오류가 나면 다음 장을 보내지 않는다', async () => {
   const t = fake([reply(), reply({ type: 1 })])
   await assert.rejects(printer(t).print(label(), t18, { copies: 2 }), code('unconfirmed')); assert.equal(t.written.length, 2)

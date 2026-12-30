@@ -22,6 +22,7 @@ const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}
 let status = null, statusError = '', lastTape = null, label = null, isSent = false, message = ''
+const HELD = '인쇄했습니다. 마지막 라벨은 프린터 안에 남아 있습니다.'
 const CANCELED = '인쇄를 취소했습니다.'
 let printError = '', myCuts = 0 // 보낸 라벨이 실패한 까닭은 다음 라벨을 만드는 동안에도 남긴다. myCuts 는 직접 취소해 답을 기다리는 수
 let notice = '' // 직접 한 일의 결과. message 가 이것과 같으면 오류로 보이지 않게 한다
@@ -70,6 +71,7 @@ function redraw() {
   $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
+  $('heldHint').hidden = !$('held').checked
   let error = ''
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
   $('label').hidden = !label; $('view').classList.toggle('off', !label)
@@ -714,8 +716,11 @@ $('print').onclick = async () => {
   isSent = true; message = notice = printError = ''; $('error').textContent = ''; updatePrint()
   setTimeout(() => { isSent = false; updatePrint() }, SENT_MS)
   setTimeout(readJobs, 100)
-  const title = titleOf()
-  try { await api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value), title }) } catch (e) {
+  const title = titleOf(), isHeld = $('held').checked
+  try {
+    await api.print(label, tape().mm, { isPrecut: $('precut').checked, isHeld, copies: Number($('copies').value), title })
+    if (isHeld) message = notice = HELD
+  } catch (e) {
     if (e.code === 'canceled' && myCuts > 0) { myCuts--; message = notice = CANCELED } else printError = title ? `「${title.slice(0, 20)}」 ${e.message}` : e.message
   }
   redraw(); readJobs()
@@ -729,9 +734,11 @@ $('tape').replaceChildren(...TAPES.map(t => option(t.mm, t.name)))
 $('width').replaceChildren(option('', '모든 폭'), ...TAPES.map(t => option(t.mm, t.name)))
 $('tape').value = $('width').value = 18
 $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
+$('held').checked = localStorage.getItem('isHeld') === 'true'
+$('held').addEventListener('change', () => localStorage.setItem('isHeld', $('held').checked))
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
 for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode); if (mode === 'saved') report(loadSaved) } // 다른 기기에서 저장한 것도 보여 준다
-for (const id of ['text', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
+for (const id of ['text', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'held', 'copies', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
 for (const b of $('picks').children) b.onclick = () => { pick = b.dataset.pick; showPick(); moreClips(); showWhere() }
 $('framePick').onclick = () => { pick = 'frames'; showPick(); $('frameGrid').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }) }
 $('frameOff').onclick = () => setFrame('')

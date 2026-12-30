@@ -230,7 +230,7 @@ export class Web {
     if (this.#jobs.has(id)) return
     const image = { width: Number(query.get('width')), height: Number(query.get('height')), black: new Uint8Array(body) }, job = { isDone: false, error: null }
     this.#jobs.set(id, job)
-    Promise.resolve(actions.print(image, Number(query.get('tape')), { isPrecut: query.get('precut') !== 'false', copies: Number(query.get('copies')), title: query.get('title') ?? '' }))
+    Promise.resolve(actions.print(image, Number(query.get('tape')), { isPrecut: query.get('precut') !== 'false', isHeld: query.get('held') === 'true', copies: Number(query.get('copies')), title: query.get('title') ?? '' }))
       .catch(e => { job.error = e }).finally(() => { job.isDone = true })
     if (this.#jobs.size > 100) this.#jobs.delete(this.#jobs.keys().next().value)
   }
