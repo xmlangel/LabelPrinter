@@ -19,7 +19,7 @@ PT-P700은 USB로만 연결하는 프린터라 휴대폰에서 바로 인쇄할 
 
 <img src="docs/images/manual/web.png" alt="주소, QR, 접속 번호가 있는 웹 접속 창" height="380"> <img src="docs/images/phone.png" alt="휴대폰 브라우저에서 회의실 A 라벨을 만드는 화면" height="380">
 
-휴대폰은 앱에 나온 QR을 찍으면 접속됩니다. PC는 주소를 열고 접속 번호를 입력합니다. 처음 번호는 `123456`이니, 집이 아니면 [번호를 바꾸세요](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속#접속-번호-바꾸기). [자세히](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속)
+휴대폰은 앱에 나온 QR을 찍으면 접속됩니다. PC는 주소를 열고 접속 번호를 입력합니다. [번호를 바꾸세요](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속#접속-번호-바꾸기). [자세히](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속)
 
 ### 2. 라벨 만들기
 
