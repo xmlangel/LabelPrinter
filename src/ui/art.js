@@ -1,14 +1,14 @@
-// 클립아트와 테두리. 오픈소스 클립아트는 앱에 들어 있고(assets/clips), P-touch 의 것은 템플릿 묶음에 있다. 글꼴로 된 클립아트는 글자로 그린다.
+// 클립아트와 테두리. 오픈소스 클립아트는 앱에 들어 있고(assets/clips), P-touch 의 것은 예전에 가져온 컴퓨터에만 있다. 글꼴로 된 클립아트는 글자로 그린다.
 const OPEN = 'app://local/assets/clips/'
 const OPEN_FONTS = { 'Label Noto Emoji': ['NotoEmoji.ttf', '300 700'], 'Label Material Icons': ['materialdesignicons.woff2', '400'] }
 for (const [family, [file, weight]] of Object.entries(OPEN_FONTS)) document.fonts.add(new FontFace(family, `url("${OPEN}${file}")`, { weight }))
 const at = p => 'app://local/library/' + p.split('/').map(encodeURIComponent).join('/')
-const RATIOS = [1, 1.3, 1.7, 2.2, 2.8, 8], PX = 5 // tools/import-clips.swift 와 같아야 한다. PX: 그림의 1pt
+const RATIOS = [1, 1.3, 1.7, 2.2, 2.8, 8], PX = 5 // P-touch 테두리 견본의 비율. PX: 그림의 1pt
 const FONT_BOX = 512, ASCENT = 0.811 // 글꼴의 기준선 위 높이
 
 const bitmapOf = async path => {
   const r = await fetch(at(path))
-  if (!r.ok) throw new Error('클립아트 파일이 없습니다. 템플릿 묶음을 다시 추가하세요.')
+  if (!r.ok) throw new Error('이 컴퓨터에 없는 P-touch 클립아트입니다.')
   return createImageBitmap(await r.blob())
 }
 const canvas = (w, h) => {
@@ -26,7 +26,7 @@ export const clipThumb = clip => at(`clips/${clip.file}`)
 export async function clipImage(clip) {
   if (clip.file) return bitmapOf(`clips/${clip.file}`)
   const font = `${FONT_BOX}px "${clip.font}"`, text = clipText(clip)
-  if (!(await document.fonts.load(font, text)).length) throw new Error('클립아트 글꼴이 없습니다. 템플릿 묶음을 다시 추가하세요.')
+  if (!(await document.fonts.load(font, text)).length) throw new Error('이 컴퓨터에 없는 클립아트 글꼴입니다.')
   if (clip.font in OPEN_FONTS) { // 글꼴마다 자리가 달라 넉넉히 그린다. 남는 자리는 trimmed 가 잘라 낸다
     const ctx = canvas(FONT_BOX * 2, FONT_BOX * 2)
     ctx.font = font; ctx.fillText(text, FONT_BOX / 2, FONT_BOX * 1.4)

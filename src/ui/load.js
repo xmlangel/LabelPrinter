@@ -1,4 +1,4 @@
-// 템플릿 묶음에서 템플릿, 그림, 글꼴을 불러온다.
+// 템플릿과 그 안의 그림, 글꼴을 불러온다.
 import { builtIn } from './art.js'
 import { fontsOf } from '../core/draw-template.js'
 import { parseLbx } from '../core/lbx.js'
@@ -7,7 +7,7 @@ const OPEN = 'app://local/assets/templates/' // 기본 템플릿
 const at = p => 'app://local/library/' + p.split('/').map(encodeURIComponent).join('/')
 const loadedFonts = new Map()
 
-/** 템플릿 묶음의 글꼴을 이름만 등록한다. 파일은 처음 쓸 때 읽는다. */
+/** 앱 데이터 폴더에 있는 글꼴을 이름만 등록한다. 파일은 처음 쓸 때 읽는다. */
 export function registerFonts(fonts) {
   const families = new Set(fonts.map(f => f.family))
   for (const family of families) {
@@ -23,7 +23,7 @@ export function registerFonts(fonts) {
 
 export async function loadTemplate(item) {
   const r = await fetch(item.lang === 'open' ? `${OPEN}${item.id}.xml` : at(`items/${item.id}/label.xml`))
-  if (!r.ok) throw new Error('템플릿 파일이 없습니다. 템플릿 묶음을 다시 추가하세요.')
+  if (!r.ok) throw new Error('템플릿 파일이 없습니다. 목록에서 다시 고르세요.')
   const doc = parseLbx(await r.text()), images = {}
   let missing = 0
   await Promise.all([...new Map(doc.objects.filter(o => o.file).map(o => [o.file, o])).values()].map(async o => {

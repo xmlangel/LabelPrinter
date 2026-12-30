@@ -1,4 +1,4 @@
-// 템플릿 목록. 기본 템플릿은 앱에 들어 있고(assets/templates), P-touch 의 템플릿 묶음은 앱 데이터 폴더의 library/ 에 두며 배포하지 않는다.
+// 템플릿 목록. 기본 템플릿은 앱에 들어 있고(assets/templates), 직접 추가한 .lbx 는 앱 데이터 폴더의 lbx/ 에 있다. library/ 에는 .lbx 를 푼 파일이 있고, 예전에 가져온 P-touch 자료가 있으면 그것도 읽는다.
 import { unzipSync } from 'fflate'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -30,11 +30,10 @@ export class Library {
     return await exists(original) ? original : path.join(this.dir, 'items', x.id, 'label.xml')
   }
 
-  /** .lbx 는 내 템플릿 폴더로 복사하고, 다른 컴퓨터에서 만든 템플릿 묶음(.zip)은 통째로 바꾼다. */
+  /** .lbx 를 내 템플릿 폴더로 복사한다. */
   async add(paths) {
-    const isZip = f => path.extname(f).toLowerCase() === '.zip', added = []
+    const added = []
     for (const file of paths) {
-      if (isZip(file)) { await this.#addBundle(unpack(await fs.readFile(file), path.basename(file))); continue }
       const data = await fs.readFile(file)
       toItem(data, path.basename(file)) // 잘못된 파일은 복사하지 않는다
       await fs.mkdir(this.myDir, { recursive: true })
@@ -65,23 +64,6 @@ export class Library {
       } catch { failed.push(name) } // 복사 중인 파일일 수 있어 다음에 다시 읽는다
     }
     return { items, failed }
-  }
-
-  async #addBundle(files) {
-    if (!files['library/library.json']) throw fail('badTemplate', '템플릿 묶음 파일이 아닙니다.')
-    const temp = `${this.dir}.new`, old = `${this.dir}.old`
-    await fs.rm(temp, { recursive: true, force: true })
-    for (const [name, data] of Object.entries(files)) {
-      if (!name.startsWith('library/') || name.endsWith('/')) continue
-      const to = path.resolve(temp, name.slice('library/'.length))
-      if (!to.startsWith(path.resolve(temp) + path.sep)) throw fail('badTemplate', '템플릿 묶음 파일이 아닙니다.') // 폴더 밖으로 나가는 이름
-      await fs.mkdir(path.dirname(to), { recursive: true })
-      await fs.writeFile(to, data)
-    }
-    await fs.rm(old, { recursive: true, force: true })
-    if (await exists(this.dir)) await fs.rename(this.dir, old)
-    await fs.rename(temp, this.dir)
-    await fs.rm(old, { recursive: true, force: true })
   }
 }
 

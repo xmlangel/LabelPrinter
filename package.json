@@ -1,7 +1,7 @@
 {
   "name": "label-printer",
   "productName": "Label Printer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Brother PT-P700 라벨 프린터용 앱 (macOS, Windows)",
   "author": "Kwangmyung Kim <kwangmyung.kim@gmail.com>",
   "license": "GPL-3.0-only",
@@ -11,7 +11,6 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "templates": "tools/import-templates.sh",
     "check": "electron . --check-templates",
     "dist:mac": "electron-builder --mac --arm64",
     "dist:win": "electron-builder --win --x64"

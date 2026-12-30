@@ -23,7 +23,7 @@ const printer = new Printer(async () => process.platform === 'win32'
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
-/** app://local/library/ 는 템플릿 묶음, 나머지는 앱 파일이다. 두 폴더 밖은 주지 않는다. */
+/** app://local/library/ 는 앱 데이터 폴더의 템플릿, 나머지는 앱 파일이다. 두 폴더 밖은 주지 않는다. */
 async function serve(request) {
   const name = decodeURIComponent(new URL(request.url).pathname), isLibrary = name.startsWith('/library/')
   const base = isLibrary ? library.dir : root
@@ -68,7 +68,7 @@ handle('print', (image, tapeMM, { isPrecut, copies } = {}) => {
 })
 handle('library', () => library.list())
 handle('addTemplate', async () => {
-  const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'P-touch 템플릿, 템플릿 묶음', extensions: ['lbx', 'zip'] }] })
+  const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'P-touch 템플릿', extensions: ['lbx'] }] })
   return r.canceled ? null : library.add(r.filePaths)
 })
 handle('templateFile', id => library.fileOf(id))

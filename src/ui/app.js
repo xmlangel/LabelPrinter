@@ -115,7 +115,7 @@ function showItems() {
   const word = $('search').value.trim().toLowerCase(), width = $('width').value
   const shown = items.filter(x => x.lang === $('lang').value && (!$('category').value || x.category === $('category').value) &&
     (!width || String(tapeOf(x)?.mm) === width) && `${x.name} ${x.category}`.toLowerCase().includes(word))
-  $('count').textContent = items.length ? `템플릿 ${shown.length}개` : '템플릿이 없습니다. 「파일 추가」로 템플릿 묶음(.zip)이나 .lbx 파일을 넣으세요.'
+  $('count').textContent = items.length ? `템플릿 ${shown.length}개` : '템플릿이 없습니다. 「파일 추가」로 .lbx 파일을 넣으세요.'
   $('grid').replaceChildren(...shown.map(item => {
     const b = document.createElement('button'), pic = document.createElement('span'), name = document.createElement('span'), src = thumbnail(item)
     b.title = [item.name, item.category, ownWidth(item)].filter(Boolean).join(' · ')
