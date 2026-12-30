@@ -89,6 +89,11 @@ const actionsFor = ({ id, device }) => ({
     if (queue.isBusy) throw fail('printing', '인쇄가 끝난 뒤 다시 누르세요.')
     return printer.cut()
   },
+  forgetHeld() {
+    if (queue.isBusy) throw fail('printing', '인쇄가 끝난 뒤 다시 누르세요.')
+    printer.forgetHeld()
+    if (lastStatus) lastStatus = { ...lastStatus, hasHeld: false }
+  },
   queue: () => queue.list(id),
   cancelPrint: job => queue.cancel(job, id),
   savedList: () => saved.list(),
@@ -152,6 +157,7 @@ function fakePrinter(seconds) {
   return {
     hasHeld: false,
     async cut() { console.log('가짜 자르기'); this.hasHeld = false },
+    forgetHeld() { this.hasHeld = false },
     settings: async () => settings,
     setSettings: async next => settings = next,
     status: async () => ({ tapeMM: 18, mediaType: 1, paper: null, ink: null, hasError: false, errors: [] }),

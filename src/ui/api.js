@@ -31,7 +31,7 @@ const web = {
   templateFile: async () => '', // 파일 위치는 앱에서만 쓸모가 있다
   openHome: async () => { window.open('https://github.com/xmlangel/LabelPrinter/wiki', '_blank', 'noopener') }
 }
-for (const name of ['version', 'status', 'cut', 'queue', 'cancelPrint', 'library', 'savedList', 'savedRead', 'savedWrite', 'savedTrash']) web[name] = (...args) => call(name, JSON.stringify(args))
+for (const name of ['version', 'status', 'cut', 'forgetHeld', 'queue', 'cancelPrint', 'library', 'savedList', 'savedRead', 'savedWrite', 'savedTrash']) web[name] = (...args) => call(name, JSON.stringify(args))
 
 const unwrap = work => async (...args) => {
   const { value, error } = await work(...args) ?? {}

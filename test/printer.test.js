@@ -130,6 +130,7 @@ test('남은 라벨을 앱을 다시 켜도 기억하고, 인쇄에 실패해도
   const q = start(18, fake([reply({ mm: 0 })]), fake([reply({ mm: 12 })]))
   await q.status(); assert.equal(q.hasHeld, true); await q.status(); assert.equal(q.hasHeld, false) // 뚜껑만 연 것은 바꾼 것이 아니다
   assert.deepEqual(saved, [18, null, null])
+  const r = start(18); r.forgetHeld(); assert.deepEqual([r.hasHeld, saved.at(-1), saved.length], [false, null, 4]) // 프린터를 열지 않고 기록만 지운다
 })
 
 test('수신 대기 알림이 없거나 오류가 나면 다음 장을 보내지 않는다', async () => {

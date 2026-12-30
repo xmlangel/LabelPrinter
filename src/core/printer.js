@@ -58,6 +58,9 @@ export class Printer {
   get hasHeld() { return this.#heldMM !== null }
   #hold(mm) { if (mm !== this.#heldMM) { this.#heldMM = mm; this.#onHeld(mm) } }
 
+  /** 프린터의 버튼으로 이미 꺼냈다고 알려 주면 기록만 지운다. 프린터에는 아무것도 보내지 않는다. */
+  forgetHeld() { this.#hold(null) }
+
   /** 안에 남은 라벨을 내보내 자른다. */
   cut() {
     return this.#exclusive(async t => {

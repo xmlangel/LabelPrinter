@@ -708,8 +708,9 @@ function updatePrint() {
   const isOther = status && status.tapeMM !== tape().mm
   $('save').disabled = !label
   if (status) hasHeld = status.hasHeld // 잠깐 상태를 못 읽어도 버튼이 사라지지 않게 한다
-  $('cut').hidden = !hasHeld; $('heldHint').hidden = !hasHeld && !$('held').checked
-  setText($('heldHint'), hasHeld ? '지금 프린터 안에 라벨이 남아 있습니다. 다음 라벨을 인쇄하거나 아래 버튼을 누르면 나옵니다. 테이프를 바꾸기 전에는 먼저 꺼내세요.' : '마지막 라벨은 프린터 안에 남았다가 다음 라벨을 인쇄할 때 나옵니다.')
+  $('heldBox').hidden = !hasHeld; $('heldHint').hidden = !hasHeld && !$('held').checked
+  setText($('heldHint'), hasHeld ? '지금 프린터 안에 라벨이 남아 있습니다. 다음 라벨을 인쇄하거나 꺼내기를 누르면 나옵니다. 테이프를 바꾸기 전에는 먼저 꺼내세요. 프린터의 버튼으로 꺼냈으면 「이미 꺼냈음」을 누르세요.' : '마지막 라벨은 프린터 안에 남았다가 다음 라벨을 인쇄할 때 나옵니다.')
+  $('forget').disabled = isCutting || isSent || jobs.length > 0
   $('cut').disabled = isCutting || isSent || jobs.length > 0 || !status || status.hasError
   $('cut').textContent = isCutting ? '꺼내는 중' : '남은 라벨 꺼내기'
   $('print').disabled = isSent || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
@@ -736,6 +737,12 @@ $('cut').onclick = async () => {
   isCutting = true; message = notice = printError = ''; redraw()
   try { await api.cut(); status = status && { ...status, hasHeld: false }; message = notice = '남은 라벨을 잘라 내보냈습니다.' } catch (e) { printError = e.message }
   isCutting = false; redraw()
+}
+
+$('forget').onclick = async () => {
+  message = notice = printError = ''
+  try { await api.forgetHeld(); hasHeld = false; status = status && { ...status, hasHeld } } catch (e) { printError = e.message }
+  redraw()
 }
 
 $('home').onclick = () => report(() => api.openHome())

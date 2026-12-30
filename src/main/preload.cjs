@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('ggulbam', {
   status: () => call('status'),
   print: (image, tapeMM, options) => call('print', image, tapeMM, options),
   cut: () => call('cut'),
+  forgetHeld: () => call('forgetHeld'),
   queue: () => call('queue'),
   cancelPrint: id => call('cancelPrint', id),
   library: () => call('library'),
