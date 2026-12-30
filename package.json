@@ -1,6 +1,6 @@
 {
-  "name": "ggulbam-label",
-  "productName": "GgulbamLabel",
+  "name": "label-printer",
+  "productName": "Label Printer",
   "version": "0.2.0",
   "description": "Brother PT-P700 라벨 프린터용 앱 (macOS, Windows)",
   "author": "Kwangmyung Kim <kwangmyung.kim@gmail.com>",
@@ -33,7 +33,8 @@
       "hardenedRuntime": false
     },
     "win": {
-      "target": "zip"
+      "target": "zip",
+      "artifactName": "LabelPrinter-${version}-win.${ext}"
     }
   },
   "dependencies": {
