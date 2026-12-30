@@ -96,14 +96,15 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
     $('fit').setAttribute('aria-pressed', zoom === null)
     $('zoomOut').disabled = z <= MIN_ZOOM; $('zoomIn').disabled = z >= MAX_ZOOM
   }
-  const missing = mode === 'template' && selected?.missing ? ` · 표시하지 못하는 그림 ${selected.missing}개` : ''
   const refit = mode === 'template' && selected && ownWidth(selected.item) !== tape().name ? ` · 원래 ${ownWidth(selected.item)}용을 ${tape().name}에 맞춤` : ''
-  const tiny = label?.isTiny ? ' · 글자가 작아 읽기 어려울 수 있습니다' : ''
-  const isShort = blank >= 0.5, side = Number($('margin').value) + Math.ceil(blank / 2)
-  $('tail').hidden = $('padNote').hidden = !isShort
-  $('padNote').children[0].textContent = `뒤에 빈 테이프 ${blank.toFixed(0)}mm가 더 붙어 ${MIN_TAPE_MM}mm로 나옵니다`
-  $('padNote').children[1].textContent = `프린터가 ${MIN_TAPE_MM}mm보다 짧게 자르지 못합니다.${mode === 'text' && side <= Number($('margin').max) ? ` 좌우 여백을 ${side}mm로 올리면 글자가 가운데에 옵니다.` : ''}`
-  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${refit}${missing}${tiny}` : ''
+  const isShort = blank >= 0.5, side = Number($('margin').value) + Math.ceil(blank / 2), warnings = []
+  if (label?.isTiny) warnings.push(['글자가 작아 읽기 어려울 수 있습니다', `줄 수를 줄이거나 더 넓은 테이프를 쓰세요.${Number($('scale').value) < 100 ? ' 글자 크기를 올려도 됩니다.' : ''}`])
+  if (label && mode === 'template' && selected?.missing) warnings.push([`표시하지 못하는 그림이 ${selected.missing}개 있습니다`, '이 그림은 인쇄에도 나오지 않습니다.'])
+  if (isShort) warnings.push([`뒤에 빈 테이프 ${blank.toFixed(0)}mm가 더 붙어 ${MIN_TAPE_MM}mm로 나옵니다`, `프린터가 ${MIN_TAPE_MM}mm보다 짧게 자르지 못합니다.${mode === 'text' && side <= Number($('margin').max) ? ` 좌우 여백을 ${side}mm로 올리면 글자가 가운데에 옵니다.` : ''}`])
+  $('tail').hidden = !isShort
+  $('warnings').hidden = !warnings.length
+  $('warnings').replaceChildren(...warnings.map(([title, detail]) => { const li = document.createElement('li'), b = document.createElement('strong'); b.textContent = title; li.append(b, detail); return li }))
+  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${refit}` : ''
   $('error').textContent = error || message || printError
   $('error').className = !error && message && message === notice ? 'note' : ''
   updatePrint()
