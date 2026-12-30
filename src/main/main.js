@@ -6,6 +6,7 @@ import { Printer } from '../core/printer.js'
 import { findTape } from '../core/tape.js'
 import { fail } from '../core/errors.js'
 import { Library } from './library.js'
+import { Saved } from './saved.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const isCheck = process.argv.includes('--check-templates') && !app.isPackaged
@@ -13,6 +14,7 @@ app.setPath('userData', path.join(app.getPath('appData'), 'ggulbam-label'))
 if (!isCheck && !app.requestSingleInstanceLock()) app.quit()
 
 const library = new Library(path.join(app.getPath('userData'), 'library'), path.join(app.getPath('userData'), 'lbx'))
+const saved = new Saved(path.join(app.getPath('userData'), 'saved'))
 const printer = new Printer(async () => process.platform === 'win32'
   ? (await import('./usb-win.js')).openWindows()
   : (await import('./usb-mac.js')).openMac())
@@ -62,6 +64,12 @@ handle('templateFile', id => library.fileOf(id))
 handle('copyTemplateFile', async id => clipboard.writeText(await library.fileOf(id)))
 handle('showTemplateFile', async id => shell.showItemInFolder(await library.fileOf(id)))
 handle('openMyFolder', async () => { await library.list(); await shell.openPath(library.myDir) })
+
+handle('savedList', () => saved.list())
+handle('savedRead', name => saved.read(name))
+handle('savedWrite', (name, data) => saved.write(name, data))
+handle('savedTrash', name => shell.trashItem(saved.fileOf(name))) // 잘못 지워도 휴지통에서 되살릴 수 있다
+handle('openSavedFolder', async () => { await saved.list(); await shell.openPath(saved.dir) })
 
 app.whenReady().then(async () => {
   protocol.handle('app', serve)

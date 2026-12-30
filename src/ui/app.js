@@ -4,6 +4,7 @@ import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
 import { clipImage, clipList, clipThumb, trimmed } from './art.js'
+import { packArt, unpackArt } from './keep.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
 const $ = id => document.getElementById(id), api = window.ggulbam
@@ -41,6 +42,7 @@ function makeLabel() {
   }
   const typed = readText()
   if (!typed.text.trim() && !arts.some(isReady)) return null
+  if (mode === 'saved') return null
   const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value), artScale: $('artScale').value / 100 }
   return drawSimple({ ...typed, arts }, style, tape())
 }
@@ -59,7 +61,7 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
   $('label').hidden = !label; $('view').classList.toggle('off', !label)
   $('empty').hidden = Boolean(label || error)
-  $('empty').textContent = mode === 'text' ? '왼쪽에 글자를 쓰거나 QR, 바코드, 이미지를 넣으세요.' : items.length ? '아래에서 템플릿을 고르세요.' : ''
+  $('empty').textContent = mode === 'saved' ? savedItems.length ? '아래에서 라벨을 고르세요.' : '' : mode === 'text' ? '왼쪽에 글자를 쓰거나 QR, 바코드, 이미지를 넣으세요.' : items.length ? '아래에서 템플릿을 고르세요.' : ''
   if (label) {
     const t = tape(), isLoaded = status?.tapeMM === t.mm
     const paper = isLoaded && status.paper?.hex || '#ffffff', ink = isLoaded && status.ink?.hex || '#111111'
@@ -135,13 +137,14 @@ function myPicture(item) {
 }
 
 let choosing = 0
-async function choose(item) {
+async function choose(item, kept) {
   const turn = ++choosing
   message = ''
   let loaded
   try { loaded = await loadTemplate(item) } catch (e) { if (turn === choosing) { message = e.message; redraw() } return }
   if (turn !== choosing) return // 그 사이 다른 템플릿을 골랐다
-  selected = { item, ...loaded }; values = {}
+  selected = { item, ...loaded }; values = kept?.values ?? {}
+  if (kept) { $('ownMargin').checked = kept.ownMargin; $('tplSide').value = kept.side }
   for (const b of $('grid').children) b.setAttribute('aria-pressed', b.dataset.id === item.id)
   $('tplName').textContent = item.name
   $('tplMargin').hidden = false
@@ -149,7 +152,7 @@ async function choose(item) {
   $('tplSide').min = loaded.doc.objects.some(o => o.type === 'barcode') ? 3 : 0 // 바코드는 좌우가 비어 있어야 읽힌다
   $('fields').replaceChildren(...loaded.doc.fields.map((f, i) => {
     const l = document.createElement('label'), box = document.createElement(f.isBarcode ? 'input' : 'textarea')
-    box.value = f.value
+    box.value = values[f.id] ?? f.value
     box.oninput = () => { values = { ...values, [f.id]: box.value }; redraw() }
     l.append(f.isBarcode ? '바코드 내용' : `글자 ${i + 1}`, box)
     return l
@@ -323,11 +326,17 @@ document.addEventListener('selectionchange', () => {
   if (s.rangeCount && $('text').contains(s.getRangeAt(0).commonAncestorContainer)) caret = s.getRangeAt(0).cloneRange()
 })
 
-/** 글자 칸의 커서 자리에 그림을 넣고, 커서를 그 뒤로 옮긴다. */
-function insertArt(art) {
-  const box = $('text'), pic = art.image ? picture(art.image) : badge(art.name), id = String(inlineArts.size)
+/** 글자 칸에 들어갈 그림. */
+function artTag(art) {
+  const pic = art.image ? picture(art.image) : badge(art.name), id = String(inlineArts.size)
   const img = Object.assign(new Image(), { src: pic.toDataURL(), alt: art.name, title: art.name })
   img.dataset.art = id; inlineArts.set(id, art)
+  return img
+}
+
+/** 글자 칸의 커서 자리에 그림을 넣고, 커서를 그 뒤로 옮긴다. */
+function insertArt(art) {
+  const box = $('text'), img = artTag(art)
   const range = caret && box.contains(caret.commonAncestorContainer) ? caret : document.createRange()
   if (range !== caret) { range.selectNodeContents(box); range.collapse(false) }
   box.focus()
@@ -345,13 +354,13 @@ $('text').addEventListener('beforeinput', e => {
 $('text').addEventListener('paste', e => { e.preventDefault(); typeText(e.clipboardData.getData('text/plain')) })
 $('text').addEventListener('drop', e => e.preventDefault())
 
-/** 글자 칸의 내용. 그림 자리는 CLIP 글자로 바꾼다. */
-function readText() {
+/** 글자 칸의 내용. 그림 자리는 CLIP 글자로 바꾼다. isAll 이면 내용을 아직 쓰지 않은 QR 과 바코드도 담는다. */
+function readText(isAll = false) {
   const inline = []
   const read = node => [...node.childNodes].map(n => {
     if (n.nodeType === Node.TEXT_NODE) return n.data.replaceAll(CLIP, '').replaceAll('\u00a0', ' ')
     if (n.nodeName === 'BR') return node !== $('text') && !n.nextSibling ? '' : '\n' // 빈 줄의 <br> 은 줄 상자가 이미 센다
-    if (n.nodeName === 'IMG') { const art = inlineArts.get(n.dataset.art); if (!art || !isReady(art)) return ''; inline.push(art); return CLIP }
+    if (n.nodeName === 'IMG') { const art = inlineArts.get(n.dataset.art); if (!art || (!isAll && !isReady(art))) return ''; inline.push(art); return CLIP }
     return `\n${read(n)}`
   }).join('')
   return { text: read($('text')), inline }
@@ -449,6 +458,119 @@ $('artInput').onchange = async () => {
   for (const file of files) addArt(() => createImageBitmap(file).catch(() => { throw new Error(`열 수 없는 이미지입니다: ${file.name}`) }), { name: file.name, isPhoto: true })
 }
 
+// 저장
+
+const KEPT = ['font', 'scale', 'align', 'margin', 'artScale'] // 글자 라벨에서 함께 저장하는 설정
+let savedItems = [], opened = {} // opened: 탭마다 지금 열려 있는 라벨 { name, content }
+
+/** 지금 라벨을 다시 열 수 있는 형태로 담는다. */
+function contentOf(at) {
+  if (at === 'template') return selected && { mode: at, tapeMM: tape().mm, template: { id: selected.item.id, lang: selected.item.lang, name: selected.item.name }, values, ownMargin: $('ownMargin').checked, side: $('tplSide').value }
+  const { text, inline } = readText(true)
+  return { mode: at, tapeMM: tape().mm, text, inline: inline.map(packArt), arts: arts.map(packArt), isBold: $('bold').checked, style: Object.fromEntries(KEPT.map(id => [id, $(id).value])) }
+}
+
+/** 테이프 폭은 프린터를 따라 저절로 바뀌므로 고친 것으로 보지 않는다. */
+const contentKey = c => c && JSON.stringify({ ...c, tapeMM: 0 })
+function isChanged(at) {
+  const c = contentOf(at)
+  if (!c || (at === 'text' ? !c.text.trim() && !c.arts.length : !Object.keys(c.values).length)) return false
+  return contentKey(c) !== opened[at]?.key
+}
+
+function ask(title, text, ok) {
+  $('askTitle').textContent = title; $('askText').textContent = text; $('askOk').textContent = ok
+  $('askBox').returnValue = ''; $('askBox').showModal()
+  return new Promise(done => { $('askBox').onclose = () => done($('askBox').returnValue === 'ok') })
+}
+
+async function loadSaved() {
+  const r = await api.savedList()
+  savedItems = r.items
+  if (r.failed.length) message = `읽을 수 없는 저장 파일: ${r.failed.join(', ')}`
+  $('savedCount').textContent = savedItems.length ? `저장한 라벨 ${savedItems.length}개` : '저장한 라벨이 없습니다. 라벨을 만든 뒤 「저장」을 누르세요.'
+  $('savedGrid').replaceChildren(...savedItems.map(x => {
+    const make = (tag, className, more) => Object.assign(document.createElement(tag), { className, ...more })
+    const card = make('div', 'card'), open = make('button', '', { title: x.name, onclick: () => openSaved(x.name) }), pic = make('span', 'pic')
+    pic.append(Object.assign(new Image(), { src: x.thumb, alt: '' }))
+    open.append(pic, make('span', 'name', { textContent: x.name }), make('span', 'own', { textContent: findTape(x.tapeMM)?.name ?? '' }))
+    const drop = make('button', 'drop', { textContent: '×', title: '휴지통으로 옮기기', onclick: () => dropSaved(x.name) })
+    drop.setAttribute('aria-label', `${x.name} 휴지통으로 옮기기`)
+    card.append(open, drop)
+    return card
+  }))
+  redraw()
+}
+
+const report = work => work().catch(e => { message = e.message; redraw() })
+
+const openSaved = name => report(async () => {
+  message = ''
+  const c = await api.savedRead(name), at = c.mode
+  const item = at === 'template' && (items.find(x => x.id === c.template.id) ?? items.find(x => x.lang === c.template.lang && x.name === c.template.name))
+  if (at === 'template' && !item) throw new Error(`이 라벨에 쓴 템플릿이 없습니다: ${c.template.name}`)
+  if (isChanged(at) && !await ask('저장하지 않은 라벨이 있습니다', `「${name}」을 열면 지금 만들던 내용이 사라집니다.`, '저장하지 않고 열기')) return
+  $('tape').value = c.tapeMM
+  if (at === 'template') {
+    $('lang').value = item.lang; $('width').value = ''; $('search').value = ''; $('category').value = ''; fillCategories()
+    await choose(item, c)
+  } else {
+    const [inline, side] = await Promise.all([c.inline, c.arts].map(list => Promise.all(list.map(unpackArt))))
+    if (![...$('font').options].some(o => o.value === c.style.font)) $('font').append(option(c.style.font, c.style.font)) // 글꼴 목록을 아직 읽는 중일 수 있다
+    for (const [id, v] of Object.entries(c.style)) $(id).value = v
+    $('bold').checked = c.isBold
+    writeText(c.text, inline); setArts(side)
+  }
+  opened[at] = { name, key: contentKey(contentOf(at)) }
+  setMode(at)
+})
+
+/** readText 로 읽은 내용을 글자 칸에 되돌린다. */
+function writeText(text, inline) {
+  let used = 0
+  $('text').replaceChildren(...text.split(new RegExp(`(${CLIP}|\n)`)).filter(Boolean).map(t => t === CLIP ? artTag(inline[used++]) : t === '\n' ? document.createElement('br') : t))
+  caret = null
+}
+
+const dropSaved = name => report(async () => {
+  if (!await ask('휴지통으로 옮길까요?', `「${name}」을 휴지통으로 옮깁니다.`, '옮기기')) return
+  message = ''
+  await api.savedTrash(name)
+  for (const k of Object.keys(opened)) if (opened[k].name === name) delete opened[k]
+  await loadSaved()
+})
+
+const sameName = () => savedItems.find(x => x.name.toLowerCase() === $('saveName').value.normalize('NFC').trim().toLowerCase())
+function noteSave() {
+  $('saveNote').textContent = sameName() ? '같은 이름으로 저장한 라벨을 지금 내용으로 바꿉니다.' : ''
+  $('saveOk').textContent = sameName() ? '바꾸기' : '저장'
+}
+
+$('save').onclick = () => {
+  const first = mode === 'template' ? selected.item.name : readText().text.replaceAll(CLIP, ' ').trim().split('\n')[0]
+  $('saveName').value = opened[mode]?.name ?? (first.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40) || '라벨')
+  noteSave(); $('saveBox').showModal(); $('saveName').select()
+}
+$('saveName').oninput = noteSave
+$('saveCancel').onclick = () => $('saveBox').close()
+$('saveBox').querySelector('form').onsubmit = async e => {
+  e.preventDefault()
+  const content = contentOf(mode), c = document.createElement('canvas')
+  paint(c, label, '#ffffff', '#111111')
+  try {
+    const name = await api.savedWrite(sameName()?.name ?? $('saveName').value, { version: 1, ...content, thumb: c.toDataURL() })
+    opened[mode] = { name, key: contentKey(content) }
+    $('saveBox').close()
+    await loadSaved()
+    $('save').textContent = '저장됨'
+    setTimeout(() => { $('save').textContent = '저장' }, 1500)
+  } catch (e) { $('saveNote').textContent = e.message }
+}
+$('savedFolder').onclick = () => report(() => api.openSavedFolder())
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!$('save').disabled && !document.querySelector('dialog[open]')) $('save').click() }
+})
+
 // 프린터
 
 async function poll() {
@@ -471,6 +593,7 @@ function showStatus() {
 function updatePrint() {
   if (status || statusError) showStatus()
   const isOther = status && status.tapeMM !== tape().mm
+  $('save').disabled = !label
   $('print').disabled = isPrinting || !label || label.width > MAX_DOTS || !status || status.hasError || isOther
   $('print').textContent = isPrinting ? '인쇄 중' : isOther && findTape(status.tapeMM) ? `${tape().name} 테이프를 끼우세요` : isOther ? '테이프를 끼우세요' : '인쇄'
 }
@@ -501,5 +624,6 @@ new ResizeObserver(() => { redraw(); moreClips() }).observe(document.querySelect
 new ResizeObserver(() => { moreClips(); showWhere() }).observe($('clipGrid'))
 setMode('template')
 setArts([])
+report(loadSaved)
 loadLibrary().catch(e => { message = e.message; redraw() })
 poll()

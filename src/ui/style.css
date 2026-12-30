@@ -77,9 +77,12 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #output { display: grid; grid-template-columns: 1fr 88px; gap: 0 8px; padding: 16px; border-top: 1px solid var(--line) }
 .wide { grid-column: 1 / -1 }
 #output .check { margin-bottom: 4px }
-#print { height: var(--main); border-color: var(--accent-dark); background: linear-gradient(#187a71, var(--accent)); color: #fff; font-weight: 600 }
-#print:hover { background: var(--accent-dark) }
-#print:active { background: var(--accent-dark) }
+#go { display: flex; gap: 8px }
+#save { width: 72px; height: var(--main); padding: 0 }
+#print { flex: 1 }
+#print, .main { height: var(--main); border-color: var(--accent-dark); background: linear-gradient(#187a71, var(--accent)); color: #fff; font-weight: 600 }
+#print:hover, .main:hover { background: var(--accent-dark) }
+#print:active, .main:active { background: var(--accent-dark) }
 #print:disabled { border-color: transparent; background: var(--off); color: var(--off-text) }
 
 /* 오른쪽: 미리보기와 목록 */
@@ -117,6 +120,17 @@ header { display: flex; align-items: center; gap: 8px }
 #place { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line) }
 #path { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; font-size: 12px; line-height: 18px; color: var(--sub) }
 #copyPath { min-width: 100px } /* 「복사했습니다」로 바뀌어도 폭이 그대로다 */
+
+/* 저장 */
+.card { position: relative; display: grid; min-width: 0 }
+.grid .card .drop { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; align-items: center; justify-content: center; opacity: 0 }
+.card:hover .drop, .drop:focus-visible { opacity: 1 }
+dialog { width: 360px; padding: 16px; border: 1px solid var(--edge); border-radius: var(--card); background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgb(29 37 41 / .22) }
+dialog::backdrop { background: rgb(29 37 41 / .35) }
+dialog p { word-break: keep-all }
+#saveNote { min-height: 18px }
+.ends { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px }
+.ends button { height: var(--base) }
 
 /* 클립아트 */
 #clipHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }

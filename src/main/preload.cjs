@@ -11,5 +11,10 @@ contextBridge.exposeInMainWorld('ggulbam', {
   copyTemplateFile: id => call('copyTemplateFile', id),
   showTemplateFile: id => call('showTemplateFile', id),
   openMyFolder: () => call('openMyFolder'),
+  savedList: () => call('savedList'),
+  savedRead: name => call('savedRead', name),
+  savedWrite: (name, data) => call('savedWrite', name, data),
+  savedTrash: name => call('savedTrash', name),
+  openSavedFolder: () => call('openSavedFolder'),
   checked: result => ipcRenderer.send('checked', result)
 })

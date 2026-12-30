@@ -10,8 +10,10 @@
   <nav id="modes" role="tablist">
     <button role="tab" data-mode="template">템플릿</button>
     <button role="tab" data-mode="text">라벨 만들기</button>
+    <button role="tab" data-mode="saved">저장한 라벨</button>
   </nav>
   <div id="form">
+    <section data-for="saved"><h2>저장한 라벨</h2><p class="hint">오른쪽에서 라벨을 누르면 열립니다. 고쳐서 다시 저장하거나 바로 인쇄할 수 있습니다.</p><button id="savedFolder">저장 폴더 열기</button></section>
     <section data-for="template"><h2 id="tplName">템플릿을 고르세요</h2><div id="fields"></div>
       <div id="tplMargin" hidden><label class="check"><input id="ownMargin" type="checkbox">좌우 여백 직접 조절</label><label id="tplSideBox">좌우 여백 <output id="tplSideOut"></output><input id="tplSide" type="range" min="0" max="20" value="2"></label></div></section>
     <section data-for="text"><span class="cap">글자</span><div id="text" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="글자" data-hint="라벨에 넣을 글자"></div></section>
@@ -26,7 +28,7 @@
     <label>매수<input id="copies" type="number" min="1" max="20" value="1"></label>
     <label class="check wide"><input id="precut" type="checkbox" checked>앞 여백 자르기</label>
     <p id="precutHint" class="hint wide"></p>
-    <button id="print" class="wide">인쇄</button>
+    <div id="go" class="wide"><button id="save">저장</button><button id="print">인쇄</button></div>
   </div>
 </aside>
 <main>
@@ -48,7 +50,13 @@
     <div id="grid" class="grid"></div>
     <div id="place" hidden><span id="path"></span><button id="copyPath">경로 복사</button><button id="showFile">폴더 열기</button></div>
   </div>
+  <div id="savedBox" class="gallery" data-for="saved">
+    <p id="savedCount" class="hint"></p>
+    <div id="savedGrid" class="grid"></div>
+  </div>
 </main>
+<dialog id="saveBox" aria-labelledby="saveTitle"><form method="dialog"><h2 id="saveTitle">라벨 저장</h2><label>이름<input id="saveName" maxlength="60" autocomplete="off" spellcheck="false"></label><p id="saveNote" class="hint" role="status"></p><div class="ends"><button type="button" id="saveCancel">취소</button><button id="saveOk" class="main">저장</button></div></form></dialog>
+<dialog id="askBox" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><div class="ends"><button value="">취소</button><button id="askOk" class="main" value="ok"></button></div></form></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
