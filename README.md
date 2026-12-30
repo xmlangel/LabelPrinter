@@ -1,6 +1,6 @@
 # Label Printer
 
-Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. 맥과 Windows에서 쓸 수 있고 P-touch Editor는 없어도 됩니다.
+Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. Mac과 Windows에서 쓸 수 있습니다.
 
 ![라벨 만들기 화면. 이미지와 글자, QR을 한 줄에 넣은 모습](docs/images/make.png)
 
@@ -185,4 +185,4 @@ L-Boxx와 i-Boxx용 2개는 [rebma-io/brother-label-templates](https://github.co
 
 Brother와 관계없는 개인 프로젝트입니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
 
-최종 갱신: 2026-12-31 03:59 KST
+최종 갱신: 2026-12-31 04:06 KST
