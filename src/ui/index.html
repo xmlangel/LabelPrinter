@@ -40,7 +40,6 @@
     <div class="filters"><input id="clipSearch" type="search" placeholder="클립아트 이름이나 분류로 찾기"></div>
     <p class="hint" id="clipHead"><strong id="clipNow"></strong><span id="clipCount"></span></p>
     <div id="clipBody"><nav id="clipIndex" aria-label="클립아트 분류"></nav><div id="clipGrid" class="grid"></div></div>
-    <p class="hint" id="clipCredit">기본 클립아트: Noto Emoji(Google, OFL 1.1), Material Design Icons(Pictogrammers, Apache 2.0).</p>
   </div>
   <div id="gallery" class="gallery" data-for="template">
     <div id="filters" class="filters">
@@ -49,13 +48,13 @@
     </div>
     <p id="count" class="hint"></p>
     <div id="grid" class="grid"></div>
-    <p class="hint" id="tplCredit">기본 템플릿: 직접 만든 34개와 rebma-io의 공구함용 2개(CC0 1.0). 그림은 기본 클립아트입니다.</p>
     <div id="place" hidden><span id="path"></span><button id="copyPath">경로 복사</button><button id="showFile">폴더 열기</button></div>
   </div>
   <div id="savedBox" class="gallery" data-for="saved">
     <p id="savedCount" class="hint"></p>
     <div id="savedGrid" class="grid"></div>
   </div>
+  <footer>만든 사람 Kwangmyung Kim · <button id="home">github.com/xmlangel/LabelPrinter</button></footer>
 </main>
 <dialog id="saveBox" aria-labelledby="saveTitle"><form method="dialog"><h2 id="saveTitle">라벨 저장</h2><label>이름<input id="saveName" maxlength="60" autocomplete="off" spellcheck="false"></label><p id="saveNote" class="hint" role="status"></p><div class="ends"><button type="button" id="saveCancel">취소</button><button id="saveOk" class="main">저장</button></div></form></dialog>
 <dialog id="askBox" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><div class="ends"><button value="">취소</button><button id="askOk" class="main" value="ok"></button></div></form></dialog>

@@ -604,6 +604,8 @@ $('print').onclick = async () => {
   isPrinting = false; redraw()
 }
 
+$('home').onclick = () => report(() => api.openHome())
+
 // 시작
 
 $('tape').replaceChildren(...TAPES.map(t => option(t.mm, t.name)))

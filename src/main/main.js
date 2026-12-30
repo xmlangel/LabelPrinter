@@ -80,6 +80,7 @@ handle('savedList', () => saved.list())
 handle('savedRead', name => saved.read(name))
 handle('savedWrite', (name, data) => saved.write(name, data))
 handle('savedTrash', name => shell.trashItem(saved.fileOf(name))) // 잘못 지워도 휴지통에서 되살릴 수 있다
+handle('openHome', () => shell.openExternal('https://github.com/xmlangel/LabelPrinter'))
 handle('openSavedFolder', async () => { await saved.list(); await shell.openPath(saved.dir) })
 
 app.whenReady().then(async () => {

@@ -16,5 +16,6 @@ contextBridge.exposeInMainWorld('ggulbam', {
   savedWrite: (name, data) => call('savedWrite', name, data),
   savedTrash: name => call('savedTrash', name),
   openSavedFolder: () => call('openSavedFolder'),
+  openHome: () => call('openHome'),
   checked: result => ipcRenderer.send('checked', result)
 })
