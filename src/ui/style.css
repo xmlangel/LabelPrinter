@@ -1,0 +1,46 @@
+:root { --bg: #eceff1; --panel: #fff; --line: #d3dade; --text: #1d2529; --sub: #5d6a71; --accent: #12615a; --bad: #b3261e; color-scheme: light }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; height: 100vh; display: grid; grid-template-columns: 320px 1fr; font: 14px/1.45 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg) }
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line) }
+nav { display: flex; padding: 10px 10px 0; border-bottom: 1px solid var(--line) }
+nav button { flex: 1; padding: 8px 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--sub); white-space: nowrap }
+nav button[aria-selected=true] { color: var(--accent); border-color: var(--accent); font-weight: 600 }
+#form { flex: 1; overflow: auto; padding: 14px }
+h2 { margin: 0 0 10px; font-size: 15px }
+label { display: block; margin-bottom: 12px; color: var(--sub) }
+label output { float: right; color: var(--text) }
+.check { display: flex; align-items: center; gap: 7px; color: var(--text) }
+button, input, select, textarea { font: inherit; color: inherit }
+input:not([type=checkbox], [type=range]), select, textarea { width: 100%; margin-top: 4px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--text) }
+input[type=range] { width: 100%; accent-color: var(--accent) }
+input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent) }
+textarea { resize: vertical }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+#output { display: grid; grid-template-columns: 1fr 90px; gap: 0 10px; padding: 14px; border-top: 1px solid var(--line) }
+.wide { grid-column: 1 / -1 }
+#output .check { margin-bottom: 2px }
+.hint { margin: 0 0 12px; color: var(--sub); font-size: 12px }
+#print { padding: 10px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600 }
+#print:disabled { background: #a9b5b9 }
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 18px }
+header { display: flex; align-items: center; gap: 8px }
+#dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa6ab }
+#dot.ok { background: #2e9e5b } #dot.bad { background: var(--bad) }
+#stage { flex: none; min-height: 170px; margin-top: 12px; overflow: auto; display: flex; align-items: center }
+main.solo #stage { flex: 1 }
+#label { flex: none; margin: auto; border: 1px solid #b9c3c8 }
+#canvas { display: block }
+#info { margin: 8px 0 0; color: var(--sub); text-align: center }
+#error { margin: 4px 0 0; color: var(--bad); text-align: center }
+#info:empty, #error:empty { display: none }
+#gallery { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
+#filters { display: flex; gap: 8px; margin-bottom: 8px }
+#filters > * { margin: 0; flex: 1; min-width: 0 }
+#filters button { flex: none; padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff }
+#grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 112px; gap: 8px; padding: 2px }
+#grid button { display: flex; flex-direction: column; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff }
+#grid button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
+#grid .pic { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; color: var(--sub) }
+#grid img { max-width: 100%; max-height: 100%; outline: 1px solid #e3e8ea }
+#grid .name { width: 100%; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px }

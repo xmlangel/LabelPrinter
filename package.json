@@ -1,0 +1,49 @@
+{
+  "name": "ggulbam-label",
+  "productName": "GgulbamLabel",
+  "version": "0.2.0",
+  "description": "Brother PT-P700 라벨 프린터용 앱 (macOS, Windows)",
+  "author": "Kwangmyung Kim <kwangmyung.kim@gmail.com>",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "templates": "tools/import-templates.sh",
+    "check": "electron . --check-templates",
+    "dist:mac": "electron-builder --mac --arm64",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "uk.xmlangel.ggulbam-label",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "npmRebuild": false,
+    "mac": {
+      "target": "dir",
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": "zip"
+    }
+  },
+  "dependencies": {
+    "bwip-js": "^4.11.4",
+    "fflate": "^0.8.4",
+    "koffi": "^3.6.0",
+    "usb": "^3.3.1"
+  },
+  "devDependencies": {
+    "electron": "^41.7.1",
+    "electron-builder": "^26.18.0"
+  }
+}

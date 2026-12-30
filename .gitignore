@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.workspace/
+.claude/
+CLAUDE.md
+*.log
+.DS_Store

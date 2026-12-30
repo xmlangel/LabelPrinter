@@ -1,0 +1,45 @@
+# 꿀밤 라벨
+
+Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 코드로 동작하며, P-touch Editor가 없어도 쓸 수 있습니다.
+
+최종 갱신: 2026-12-31 00:46 KST
+
+## 기능
+
+- 템플릿, 글자, 바코드(CODE128), QR, 이미지 라벨과 미리보기
+- 끼워진 테이프의 폭과 색 자동 인식
+- 매수 지정
+- 앞 여백 자르기 켬/끔: 끄면 빈 테이프 약 24mm가 라벨 앞에 붙어 나옵니다.
+
+## 실행과 빌드
+
+```bash
+npm install
+npm start          # 실행
+npm test           # 테스트
+npm run dist:mac   # dist/mac-arm64/GgulbamLabel.app
+npm run dist:win   # dist/GgulbamLabel-<버전>-win.zip
+```
+
+맥에서 Windows용을 빌드할 때는 Windows용 모듈을 먼저 설치합니다. 버전은 `koffi`와 같아야 합니다.
+
+```bash
+npm install --no-save --force @koromix/koffi-win32-x64@<koffi 버전>
+```
+
+실행 파일 이름은 영문으로 둡니다. 한글 이름으로 빌드한 맥 앱은 시작하자마자 종료됐습니다.
+
+## 템플릿
+
+P-touch Editor가 설치된 맥에서 `npm run templates`를 실행하면 템플릿과 글꼴을 앱 데이터 폴더로 가져옵니다. 다른 컴퓨터에는 그 폴더의 `library`를 zip으로 묶어 옮기고, 앱의 「파일 추가」로 넣습니다. `.lbx` 파일도 하나씩 추가할 수 있습니다.
+
+템플릿과 글꼴의 저작권은 Brother와 각 권리자에게 있으므로 저장소와 배포 파일에 넣지 않습니다.
+
+## 확인하지 못한 것
+
+- Windows에서 실제 프린터 연결
+- 이 앱으로 하는 실물 인쇄와 앞 여백 자르기를 껐을 때의 절단 위치
+
+## 라이선스
+
+GPL-3.0. 프린터 명령은 [ptouch-print](https://git.familie-radermacher.ch/linux/ptouch-print.git)를 참고했습니다.

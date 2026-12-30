@@ -1,0 +1,110 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session } from 'electron'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { Printer } from '../core/printer.js'
+import { findTape } from '../core/tape.js'
+import { fail } from '../core/errors.js'
+import { Library } from './library.js'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const isCheck = process.argv.includes('--check-templates') && !app.isPackaged
+app.setPath('userData', path.join(app.getPath('appData'), 'ggulbam-label'))
+if (!isCheck && !app.requestSingleInstanceLock()) app.quit()
+
+const library = new Library(path.join(app.getPath('userData'), 'library'))
+const printer = new Printer(async () => process.platform === 'win32'
+  ? (await import('./usb-win.js')).openWindows()
+  : (await import('./usb-mac.js')).openMac())
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+
+/** app://local/library/ 는 템플릿 묶음, 나머지는 앱 파일이다. 두 폴더 밖은 주지 않는다. */
+async function serve(request) {
+  const name = decodeURIComponent(new URL(request.url).pathname), isLibrary = name.startsWith('/library/')
+  const base = isLibrary ? library.dir : root
+  const file = path.resolve(base, '.' + (isLibrary ? name.slice('/library'.length) : name))
+  if (!file.startsWith(base + path.sep)) return new Response(null, { status: 403 })
+  const r = await net.fetch(pathToFileURL(file).href).catch(() => null)
+  return r ? new Response(r.body, { headers: { 'content-type': r.headers.get('content-type') ?? 'application/octet-stream' } }) : new Response(null, { status: 404 })
+}
+
+const handle = (name, work) => ipcMain.handle(name, async (event, ...args) => {
+  try { return { value: await work(...args) } } catch (e) {
+    if (!e.code || e.name !== 'LabelError') console.error(e)
+    return { error: { code: e.code ?? 'unknown', message: e.message } }
+  }
+})
+
+function openWindow(page, options = {}) {
+  const w = new BrowserWindow({
+    width: 1040, height: 720, minWidth: 860, minHeight: 560, title: '꿀밤 라벨', ...options,
+    webPreferences: { preload: path.join(root, 'src/main/preload.cjs'), sandbox: true, contextIsolation: true, backgroundThrottling: false }
+  })
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  w.webContents.on('will-navigate', e => e.preventDefault())
+  w.loadURL(`app://local/src/ui/${page}`)
+  return w
+}
+
+handle('status', () => printer.status())
+handle('print', (image, tapeMM, isPrecut) => {
+  const tape = findTape(tapeMM)
+  if (!tape || !(image?.black instanceof Uint8Array)) throw fail('badInput', '인쇄할 라벨이 올바르지 않습니다.')
+  return printer.print(image, tape, { isPrecut: isPrecut !== false })
+})
+handle('library', () => library.list())
+handle('addTemplate', async () => {
+  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'P-touch 템플릿, 템플릿 묶음', extensions: ['lbx', 'zip'] }] })
+  return r.canceled ? null : library.add(r.filePaths[0])
+})
+
+app.whenReady().then(async () => {
+  protocol.handle('app', serve)
+  // 설치된 글꼴 목록만 허용한다
+  session.defaultSession.setPermissionRequestHandler((_, permission, done) => done(permission === 'local-fonts'))
+  session.defaultSession.setPermissionCheckHandler((_, permission) => permission === 'local-fonts')
+  if (isCheck) return checkTemplates()
+  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]))
+  else Menu.setApplicationMenu(null)
+  const w = openWindow('index.html')
+  if (process.env.GGULBAM_SNAPSHOT && !app.isPackaged) await snapshot(w)
+  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openWindow('index.html') })
+})
+app.on('window-all-closed', () => { if (process.platform !== 'darwin' || isCheck) app.quit() })
+
+/** 개발용: 화면을 조작한 뒤 창 모양을 파일로 저장한다. */
+async function snapshot(w) {
+  const wait = ms => new Promise(r => setTimeout(r, ms))
+  w.webContents.on('console-message', e => console.log('[화면]', e.message))
+  await wait(2500)
+  const steps = JSON.parse(process.env.GGULBAM_STEPS ?? '[""]')
+  for (const [i, code] of steps.entries()) {
+    if (code) console.log(JSON.stringify(await w.webContents.executeJavaScript(code).catch(e => String(e))))
+    await wait(900)
+    await fs.writeFile(process.env.GGULBAM_SNAPSHOT.replace('#', i), (await w.webContents.capturePage()).toPNG())
+  }
+  app.quit()
+}
+
+/** 개발용: 모든 템플릿을 그려 P-touch Editor 가 그린 원본과 비교한다. */
+function checkTemplates() {
+  const n = 6, results = []
+  let done = 0
+  ipcMain.on('checked', async (_, r) => {
+    results.push(...r)
+    if (++done < n) return
+    const out = path.join(root, '.workspace/check.json')
+    await fs.writeFile(out, JSON.stringify(results.sort((a, b) => a.score - b.score)))
+    const errors = results.filter(x => x.error), scores = results.filter(x => !x.error).map(x => x.score)
+    const at = q => scores[Math.floor((scores.length - 1) * q)].toFixed(3)
+    console.log(`템플릿 ${results.length}개, 그리기 실패 ${errors.length}개, 일치도 하위 1% ${at(0.01)}, 하위 10% ${at(0.1)}, 중간 ${at(0.5)}`)
+    console.log(`18mm 테이프에 넣을 수 없는 템플릿(길이·바코드) ${results.filter(x => x.isLong).length}개, 0.9 이상 ${scores.filter(s => s >= 0.9).length}개, 0.7 미만 ${scores.filter(s => s < 0.7).length}개`)
+    app.exit(errors.length ? 1 : 0)
+  })
+  const step = Number(process.env.GGULBAM_CHECK_STEP ?? 1) // 2 이상이면 그만큼 건너뛰며 일부만 본다
+  for (let i = 0; i < n; i++) {
+    const w = openWindow(`check.html?part=${i}&of=${n}&step=${step}`, { show: false })
+    w.webContents.on('console-message', e => { console.error(e.message, e.sourceId, e.lineNumber); if (e.level === 'error') app.exit(1) })
+  }
+}

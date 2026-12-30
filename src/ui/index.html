@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>꿀밤 라벨</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' blob: data:">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "bwip-js": "app://local/node_modules/bwip-js/dist/bwip-js.mjs" } }</script>
+<body>
+<aside>
+  <nav id="modes" role="tablist">
+    <button role="tab" data-mode="template">템플릿</button>
+    <button role="tab" data-mode="text">글자</button>
+    <button role="tab" data-mode="barcode">바코드</button>
+    <button role="tab" data-mode="qr">QR</button>
+    <button role="tab" data-mode="image">이미지</button>
+  </nav>
+  <div id="form">
+    <section data-for="template"><h2 id="tplName">템플릿을 고르세요</h2><div id="fields"></div></section>
+    <section data-for="text"><label>글자 (5줄까지)<textarea id="text" rows="4">라벨 내용</textarea></label></section>
+    <section data-for="barcode"><label>바코드 내용 (영문·숫자·기호)<input id="barcode" value="ABC-12345"></label></section>
+    <section data-for="qr"><label>QR 내용<textarea id="qr" rows="3">https://example.com</textarea></label><label>옆에 넣을 글자 (선택)<textarea id="caption" rows="2"></textarea></label></section>
+    <section data-for="image"><label>이미지 파일<input id="image" type="file" accept="image/*"></label></section>
+    <section data-for="text barcode qr"><label>글꼴<select id="font"></select></label><label class="check"><input id="bold" type="checkbox" checked>굵게</label></section>
+    <section data-for="text"><label>글자 크기 <output id="scaleOut"></output><input id="scale" type="range" min="40" max="100" value="100"></label><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center" selected>가운데</option><option value="right">오른쪽</option></select></label></section>
+    <section data-for="text barcode qr image"><label>좌우 여백 <output id="marginOut"></output><input id="margin" type="range" min="0" max="20" value="2"></label></section>
+  </div>
+  <div id="output">
+    <label>테이프<select id="tape"></select></label>
+    <label>매수<input id="copies" type="number" min="1" max="20" value="1"></label>
+    <label class="check wide"><input id="precut" type="checkbox" checked>앞 여백 자르기</label>
+    <p id="precutHint" class="hint wide"></p>
+    <button id="print" class="wide">인쇄</button>
+  </div>
+</aside>
+<main>
+  <header><span id="dot"></span><span id="status" role="status">프린터 확인 중</span></header>
+  <div id="stage"><div id="label"><canvas id="canvas"></canvas></div></div>
+  <p id="info"></p><p id="error" role="alert"></p>
+  <div id="gallery" data-for="template">
+    <div id="filters">
+      <select id="lang" aria-label="언어"></select><select id="width" aria-label="테이프 폭"></select><select id="category" aria-label="분류"></select>
+      <input id="search" type="search" placeholder="이름으로 찾기"><button id="add">파일 추가</button>
+    </div>
+    <p id="count" class="hint"></p>
+    <div id="grid"></div>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

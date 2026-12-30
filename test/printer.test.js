@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Printer } from '../src/core/printer.js'
+import { rasterJob } from '../src/core/raster.js'
+import { parseStatus } from '../src/core/status.js'
+import { findTape, HEAD_PINS, TAPES } from '../src/core/tape.js'
+
+const t18 = findTape(18)
+const reply = ({ mm = 18, e1 = 0, e2 = 0, type = 0, phase = 0 } = {}) => {
+  const b = new Array(32).fill(0)
+  b[0] = 0x80; b[1] = 0x20; b[8] = e1; b[9] = e2; b[10] = mm; b[11] = 1; b[18] = type; b[19] = phase
+  return b
+}
+const fake = (replies, { failJob = false } = {}) => {
+  const f = {
+    written: [], isClosed: false,
+    async write(b) { f.written.push(b); if (failJob && f.written.length === 2) throw new Error('끊김') },
+    async read() { return f.written.length ? replies.shift() ?? [] : [] },
+    async close() { f.isClosed = true }
+  }
+  return f
+}
+const printer = t => new Printer(async () => t, { statusMs: 200, printMs: 300 })
+const label = (width = 3, height = 112, v = 1) => ({ width, height, black: new Uint8Array(width * height).fill(v) })
+const code = c => e => e.code === c
+
+test('모든 테이프는 헤드 가운데에 놓인다', () => { for (const t of TAPES) assert.equal(t.dots + 2 * t.margin, HEAD_PINS, t.name) })
+
+test('실물 PT-P700 응답을 읽는다', () => { // 2026-12-31 실측
+  const s = parseStatus([0x80, 0x20, 0x42, 0x30, 0x67, 0x30, 0, 0, 0, 0, 0x12, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0, 0])
+  assert.deepEqual([s.tapeMM, s.hasError, s.kind, s.paper.name, s.ink.name], [18, false, 0, '흰색', '검정'])
+})
+
+test('오류 비트', () => {
+  assert.deepEqual(parseStatus(reply({ e1: 0x40 })).errors, ['전압이 맞지 않는 어댑터'])
+  assert.deepEqual(parseStatus(reply({ e1: 0x80 })).errors, ['알 수 없는 오류'])
+  assert.deepEqual(parseStatus(reply({ e1: 1, e2: 0x10 })).errors, ['테이프 없음', '덮개 열림'])
+})
+
+test('점이 정해진 핀에 놓인다', () => {
+  const image = label(2, 112, 0); image.black[0] = 1; image.black[111 * 2 + 1] = 1 // 첫 열 맨 위, 둘째 열 맨 아래
+  const j = [...rasterJob(image, t18, 1)]
+  assert.deepEqual(j.slice(4, 17), [0x1b, 0x69, 0x7a, 0x86, 1, 18, 0, 2, 0, 0, 0, 0, 0])
+  const rows = j.slice(23)
+  assert.deepEqual(rows.slice(0, 4), [0x47, 17, 0, 15])
+  assert.deepEqual([rows[5], rows[38], rows.length, rows.at(-1)], [0x80, 0x01, 41, 0x1a]) // 8번 핀과 119번 핀
+})
+
+test('앞 여백 자르기는 절단 명령 한 바이트만 바꾼다', () => {
+  const on = rasterJob(label(), t18, 1), off = rasterJob(label(), t18, 1, { isPrecut: false })
+  assert.deepEqual([...on].flatMap((v, i) => v === off[i] ? [] : [[i, v, off[i]]]), [[20, 0x40, 0]])
+})
+
+test('인쇄 완료까지 기다린다', async () => {
+  const t = fake([reply(), reply({ type: 6, phase: 1 }), reply({ type: 1 }), reply({ type: 6 })])
+  await printer(t).print(label(), t18)
+  assert.equal(t.written.length, 2); assert.ok(t.isClosed)
+})
+
+test('준비되지 않았으면 라벨을 보내지 않는다', async () => {
+  for (const [r, c] of [[reply({ e2: 0x10 }), 'printer'], [reply({ mm: 12 }), 'tapeMismatch'], [reply({ mm: 0 }), 'unsupportedTape']]) {
+    const t = fake([r])
+    await assert.rejects(printer(t).print(label(), t18), code(c)); assert.equal(t.written.length, 1)
+  }
+  const t = fake([])
+  await assert.rejects(printer(t).print(label(3, 70), t18), code('wrongHeight'))
+  await assert.rejects(printer(t).print(label(1, 112, 0), t18), code('empty'))
+  await assert.rejects(printer(t).print(label(3601), t18), code('tooLong'))
+  assert.equal(t.written.length, 0)
+})
+
+test('같은 라벨을 다시 보내지 않는다', async () => {
+  for (const t of [fake([reply()]), fake([reply()], { failJob: true })]) {
+    await assert.rejects(printer(t).print(label(), t18), code('unconfirmed')); assert.equal(t.written.length, 2)
+  }
+  await assert.rejects(printer(fake([reply(), reply({ e1: 2, type: 2 })])).print(label(), t18), /인쇄 중 오류: 테이프 끝/)
+  await assert.rejects(printer(fake([])).status(), code('noReply'))
+})
+
+test('동시에 불러도 한 번에 하나씩 연다', async () => {
+  let open = 0, most = 0
+  const p = new Printer(async () => { most = Math.max(most, ++open); const t = fake([reply()]); t.close = async () => { open-- }; return t }, { statusMs: 200 })
+  await Promise.all([p.status(), p.status(), p.status()])
+  assert.equal(most, 1)
+})
