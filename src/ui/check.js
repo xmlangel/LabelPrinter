@@ -4,6 +4,7 @@ import { findTape } from '../core/tape.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
 const q = new URLSearchParams(location.search), part = +q.get('part'), of = +q.get('of'), step = +q.get('step')
+const isMine = q.get('mine') === '1' // .workspace/mine/ 에 둔 기준 그림과 비교한다
 const { items, fonts } = await ggulbam.library()
 registerFonts(fonts)
 
@@ -21,7 +22,7 @@ function similarity(a, b, r) {
 }
 
 async function reference(item) {
-  const img = await createImageBitmap(await (await fetch(thumbnail(item))).blob())
+  const img = await createImageBitmap(await (await fetch(isMine ? `app://local/.workspace/mine/${encodeURIComponent(item.name)}.png` : thumbnail(item))).blob())
   const c = new OffscreenCanvas(img.width, img.height), ctx = c.getContext('2d')
   ctx.drawImage(img, 0, 0)
   const d = ctx.getImageData(0, 0, img.width, img.height).data
@@ -29,14 +30,14 @@ async function reference(item) {
 }
 
 const out = []
-for (const item of items.filter((x, i) => x.lang !== 'mine' && i % step === 0).filter((_, i) => i % of === part)) {
+for (const item of items.filter((x, i) => (x.lang === 'mine') === isMine && i % step === 0).filter((_, i) => i % of === part)) {
   try {
     const { doc, images, missing } = await loadTemplate(item), ref = await reference(item)
     if (missing) throw new Error(`그림 ${missing}개가 없습니다`)
     const dpi = (Math.max(ref.width, ref.height) * 72) / Math.max(doc.width, doc.length)
     const rounded = [180, 300, 360].reduce((a, b) => Math.abs(b - dpi) < Math.abs(a - dpi) ? b : a)
     const whole = drawWhole(doc, rounded, { images }), result = { id: item.id, name: item.name, score: similarity(ref, whole, Math.round(rounded / 90)) }
-    if (result.score < 0.9) { const c = document.createElement('canvas'); paint(c, whole, '#ffffff', '#000000'); result.png = c.toDataURL() }
+    if (isMine || result.score < 0.9) { const c = document.createElement('canvas'); paint(c, whole, '#ffffff', '#000000'); result.png = c.toDataURL() }
     try { if (!drawTemplate(doc, findTape(18), { images }).black.some(Boolean)) throw new Error('18mm 라벨이 비어 있습니다') } catch (e) { if (!['tooLong', 'barcode'].includes(e.code)) throw e; result.isLong = true }
     out.push(result)
   } catch (e) { out.push({ id: item.id, name: item.name, score: 0, error: String(e.message ?? e) }) }

@@ -3,6 +3,7 @@ import { DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
 import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
+import { clipImage, clipList, clipThumb, trimmed } from './art.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
 const $ = id => document.getElementById(id), api = window.ggulbam
@@ -14,6 +15,7 @@ const MIN_ZOOM = 0.1 * FULL, MAX_ZOOM = 4 * FULL, FIT_MAX = 1.1, STEP = 1.25
 
 let mode = 'template', items = [], selected = null, values = {}, image = null
 let status = null, statusError = '', lastTape = null, label = null, isPrinting = false, message = ''
+let clips = [], art = null // art: 글자와 함께 넣는 그림 { image, name, key }
 let zoom = null, shownZoom = FULL // zoom 이 null 이면 페이지 맞춤
 
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text })
@@ -24,7 +26,7 @@ function setMode(next) {
   mode = next
   for (const b of $('modes').children) b.setAttribute('aria-selected', b.dataset.mode === mode)
   for (const e of document.querySelectorAll('[data-for]')) e.hidden = !e.dataset.for.split(' ').includes(mode)
-  document.querySelector('main').classList.toggle('solo', mode !== 'template')
+  document.querySelector('main').classList.toggle('solo', !['template', 'text'].includes(mode))
   redraw()
 }
 
@@ -37,12 +39,12 @@ function makeLabel() {
     return $('ownMargin').checked ? withSideMargin(drawn, dots(Number($('tplSide').value))) : drawn
   }
   if (mode === 'image' && !image) return null
-  const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value) }
-  return drawSimple({ type: mode, text: $(mode === 'image' ? 'text' : mode).value, caption: $('caption').value, image }, style, tape())
+  const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value), artSide: $('artSide').value, artScale: $('artScale').value / 100 }
+  return drawSimple({ type: mode, text: $(mode === 'image' ? 'text' : mode).value, caption: $('caption').value, image, art: art?.image, isPhoto: art && !art.key }, style, tape())
 }
 
 function redraw() {
-  $('scaleOut').value = `${$('scale').value}%`; $('marginOut').value = `${$('margin').value}mm`
+  $('scaleOut').value = `${$('scale').value}%`; $('artScaleOut').value = `${$('artScale').value}%`; $('marginOut').value = `${$('margin').value}mm`
   $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
@@ -65,7 +67,8 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
     $('zoomOut').disabled = z <= MIN_ZOOM; $('zoomIn').disabled = z >= MAX_ZOOM
   }
   const missing = mode === 'template' && selected?.missing ? ` · 표시하지 못하는 그림 ${selected.missing}개` : ''
-  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${missing}` : ''
+  const tiny = label?.isTiny ? ' · 글자가 작아 읽기 어려울 수 있습니다' : ''
+  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${missing}${tiny}` : ''
   $('error').textContent = error || message
   updatePrint()
 }
@@ -172,6 +175,7 @@ async function loadItems() {
 async function loadLibrary() {
   const r = await loadItems()
   const families = registerFonts(r.fonts)
+  await loadClips()
   const system = await systemFonts() // 처음에는 몇 초 걸릴 수 있어 템플릿을 먼저 보여 준다
   const was = $('font').value
   $('font').replaceChildren(option('', '기본 글꼴'), ...[...new Set([...system, ...families])].sort((a, b) => a.localeCompare(b, 'ko')).map(f => option(f, f)))
@@ -204,6 +208,61 @@ window.addEventListener('focus', async () => { // 폴더에 파일을 넣고 돌
   if (showMineNext && items.some(x => x.lang === 'mine')) showMine()
   showMineNext = false
 })
+
+// 글자와 함께 넣는 클립아트
+
+const MAX_CLIPS = 400 // 한 번에 보여 줄 개수
+
+async function loadClips() {
+  clips = (await clipList()).map((c, i) => ({ ...c, clips: c.clips.map((x, n) => ({ ...x, key: `${i}-${n}` })) }))
+  $('clipCategory').replaceChildren(...clips.map((c, i) => option(i, clips.findIndex(x => x.title === c.title) === i ? c.title : `${c.title} 2`)))
+  showClips()
+}
+
+function showClips() {
+  const word = $('clipSearch').value.trim().toLowerCase(), group = clips[$('clipCategory').value]
+  // 이름으로 찾을 때는 모든 분류를 본다. 번호만 있는 클립아트는 분류 이름으로 찾는다
+  const found = word ? clips.flatMap(c => c.title.toLowerCase().includes(word) ? c.clips : c.clips.filter(x => x.name.toLowerCase().includes(word))) : group?.clips ?? []
+  $('clipCount').textContent = !clips.length ? '클립아트가 없습니다. 템플릿 탭의 「파일 추가」로 템플릿 묶음(.zip)을 넣으세요.' : `클립아트 ${found.length}개${found.length > MAX_CLIPS ? ` 중 ${MAX_CLIPS}개를 보여 줍니다. 더 자세히 찾아 보세요.` : ''}`
+  $('clipGrid').replaceChildren(...found.slice(0, MAX_CLIPS).map(clip => {
+    const b = document.createElement('button'), pic = document.createElement('span')
+    b.title = clip.name; b.setAttribute('aria-label', `클립아트 ${clip.name}`); b.dataset.key = clip.key; b.setAttribute('aria-pressed', art?.key === clip.key)
+    pic.className = 'pic'
+    if (clip.file) pic.append(Object.assign(new Image(), { src: clipThumb(clip), loading: 'lazy', alt: '' }))
+    else { pic.style.fontFamily = `"${clip.font}"`; pic.textContent = String.fromCodePoint(clip.code) }
+    b.append(pic); b.onclick = () => art?.key === clip.key ? setArt(null) : pickClip(clip)
+    return b
+  }))
+}
+
+let picking = 0
+async function pickClip(clip) {
+  const turn = ++picking
+  message = ''
+  try {
+    const image = await trimmed(await clipImage(clip))
+    if (turn === picking) setArt({ image, key: clip.key, name: clip.font ? '클립아트' : clip.name })
+  } catch (e) { message = e.message; redraw() }
+}
+
+function setArt(next) {
+  picking++; art = next
+  $('artName').textContent = art ? art.name : '클립아트를 오른쪽 목록에서 고르면 글자와 함께 들어갑니다.'
+  $('artPic').hidden = $('artOff').hidden = $('artSet').hidden = !art
+  if (art) { $('artPic').width = art.image.width; $('artPic').height = art.image.height; $('artPic').getContext('2d').drawImage(art.image, 0, 0) }
+  for (const b of $('clipGrid').children) b.setAttribute('aria-pressed', b.dataset.key === art?.key)
+  redraw()
+}
+
+$('artOff').onclick = () => setArt(null)
+$('artFile').onclick = () => $('artInput').click()
+$('artInput').onchange = async () => {
+  const file = $('artInput').files[0]
+  $('artInput').value = '' // 같은 파일을 다시 골라도 바뀐 것으로 본다
+  if (!file) return
+  message = ''
+  try { setArt({ image: await trimmed(await createImageBitmap(file)), key: null, name: file.name }) } catch { message = '열 수 없는 이미지입니다.'; redraw() }
+}
 
 // 프린터
 
@@ -244,7 +303,7 @@ $('tape').value = $('width').value = 18
 $('precut').checked = localStorage.getItem('isPrecut') !== 'false'
 $('precut').addEventListener('change', () => localStorage.setItem('isPrecut', $('precut').checked))
 for (const b of $('modes').children) b.onclick = () => { message = ''; setMode(b.dataset.mode) }
-for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
+for (const id of ['text', 'barcode', 'qr', 'caption', 'font', 'bold', 'scale', 'align', 'margin', 'tape', 'precut', 'copies', 'artSide', 'artScale', 'ownMargin', 'tplSide']) $(id).addEventListener('input', () => { message = ''; redraw() })
 $('image').onchange = async () => {
   message = ''
   try { image = $('image').files[0] ? await createImageBitmap($('image').files[0]) : null } catch { image = null; message = '열 수 없는 이미지입니다.' }
@@ -254,8 +313,11 @@ $('fit').onclick = () => setZoom(null)
 $('zoomOut').onclick = () => setZoom(shownZoom / STEP)
 $('zoomIn').onclick = () => setZoom(shownZoom * STEP)
 $('lang').onchange = fillCategories
+$('clipCategory').onchange = () => { $('clipSearch').value = ''; showClips() }
+$('clipSearch').oninput = showClips
 $('width').onchange = $('category').onchange = $('search').oninput = showItems
 new ResizeObserver(redraw).observe(document.querySelector('main'))
 setMode('template')
+setArt(null)
 loadLibrary().catch(e => { message = e.message; redraw() })
 poll()

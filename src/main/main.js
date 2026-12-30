@@ -108,7 +108,7 @@ function checkTemplates() {
   })
   const step = Number(process.env.GGULBAM_CHECK_STEP ?? 1) // 2 이상이면 그만큼 건너뛰며 일부만 본다
   for (let i = 0; i < n; i++) {
-    const w = openWindow(`check.html?part=${i}&of=${n}&step=${step}`, { show: false })
+    const w = openWindow(`check.html?part=${i}&of=${n}&step=${step}&mine=${process.env.GGULBAM_CHECK_MINE ?? 0}`, { show: false })
     w.webContents.on('console-message', e => { console.error(e.message, e.sourceId, e.lineNumber); if (e.level === 'error') app.exit(1) })
   }
 }

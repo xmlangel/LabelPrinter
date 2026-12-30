@@ -1,4 +1,5 @@
 // 템플릿 묶음에서 템플릿, 그림, 글꼴을 불러온다.
+import { builtIn } from './art.js'
 import { fontsOf } from '../core/draw-template.js'
 import { parseLbx } from '../core/lbx.js'
 
@@ -24,10 +25,12 @@ export async function loadTemplate(item) {
   if (!r.ok) throw new Error('템플릿 파일이 없습니다. 템플릿 묶음을 다시 추가하세요.')
   const doc = parseLbx(await r.text()), images = {}
   let missing = 0
-  await Promise.all([
-    ...new Set(doc.objects.filter(o => o.file).map(o => o.file))].map(async file => {
-    const g = await fetch(at(`items/${item.id}/${file}`)).catch(() => null)
-    try { images[file] = await createImageBitmap(await g.blob()) } catch { missing++ }
+  await Promise.all([...new Map(doc.objects.filter(o => o.file).map(o => [o.file, o])).values()].map(async o => {
+    try {
+      const g = await fetch(at(`items/${item.id}/${o.file}`))
+      const image = g.ok ? await createImageBitmap(await g.blob()) : await builtIn(o) // 가져온 템플릿은 그림이 있고, 직접 넣은 것은 내장 그림을 찾는다
+      if (image) images[o.file] = image; else missing++
+    } catch { missing++ }
   }))
   await Promise.all(fontsOf(doc).map(f => document.fonts.load(f, 'Ag가').catch(() => {})))
   return { doc, images, missing }

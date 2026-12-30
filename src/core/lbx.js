@@ -36,7 +36,7 @@ export function parseLbx(xml, today = new Date()) {
 
   const read = e => {
     if (!child(e, 'pt:objectStyle')) return
-    if (ART.has(e.nodeName)) return add(e, { type: 'art', file: `art-${art++}.png` })
+    if (ART.has(e.nodeName)) return add(e, { type: 'art', file: `art-${art++}.png`, ...readArt(e) })
     switch (e.nodeName) {
       case 'pt:group': return kids(child(e, 'pt:objects')).forEach(read)
       case 'draw:rect': {
@@ -68,7 +68,10 @@ export function parseLbx(xml, today = new Date()) {
           showsText: attr(s, 'humanReadable') === 'true', align: attr(s, 'humanReadableAlignment'), isNarrow: attr(s, 'barRatio') === '1:2'
         }, addField(data, true))
       }
-      case 'image:image': return add(e, { type: 'image', file: attr(child(e, 'image:imageStyle'), 'fileName') })
+      case 'image:image': {
+        const s = child(e, 'image:imageStyle')
+        return add(e, { type: 'image', file: attr(s, 'fileName'), isDithered: attr(child(s, 'image:mono'), 'operationKind') === 'ERRORDIFFUSION' })
+      }
       case 'table:table': {
         const g = child(e, 'table:gridPosition')
         const cells = kids(child(e, 'table:cells')), cols = nums(attr(g, 'x')), rows = nums(attr(g, 'y'))
@@ -83,15 +86,31 @@ export function parseLbx(xml, today = new Date()) {
     }
   }
   kids(root).forEach(read)
+  const isPortrait = attr(paper, 'orientation') === 'portrait'
   return {
-    width: pt(paper, 'width'), length: pt(paper, 'height'), isPortrait: attr(paper, 'orientation') === 'portrait',
+    width: pt(paper, 'width'), length: attr(paper, 'autoLength') === 'true' ? autoLength(paper, back, objects, isPortrait) : pt(paper, 'height'), isPortrait,
     margins: [pt(paper, 'marginLeft'), pt(paper, 'marginRight')], objects, fields
   }
 }
 
+/** 길이가 자동이면 파일에는 최대 길이(1m)가 적혀 있다. 내용이 끝나는 곳에 여백을 더한 길이를 쓴다. */
+function autoLength(paper, back, objects, isPortrait) {
+  const [at, size] = isPortrait ? ['y', 'height'] : ['x', 'width'], [o1, o2] = isPortrait ? ['y', 'h'] : ['x', 'w']
+  const end = pt(back, size) ? pt(back, at) + pt(back, size) : Math.max(0, ...objects.map(o => o[o1] + o[o2]))
+  return end ? Math.min(pt(paper, 'height'), end + pt(paper, 'marginBottom')) : pt(paper, 'height')
+}
+
+/** P-touch 내장 클립아트와 테두리가 무엇인지 읽는다. */
+function readArt(e) {
+  if (e.nodeName === 'draw:frame') { const s = child(e, 'draw:frameStyle'); return { frame: { category: attr(s, 'category'), style: +attr(s, 'style') || 0 } } }
+  const [kind, set, number] = attr(child(e, 'image:clipartStyle'), 'originalName').split(',')
+  if (kind === 'FONT') return { clip: { font: set, code: +number } }
+  return kind === 'BEC' ? { clip: { file: `${set}-${number}.png` } } : {}
+}
+
 function readRun(info, length) {
   const f = child(info, 'text:logFont'), x = child(info, 'text:fontExt')
-  return { length, font: attr(f, 'name') || 'Arial', isBold: +attr(f, 'weight') >= 600, isItalic: attr(f, 'italic') === 'true', size: pt(x, 'size') || 9, charWidth: pt(f, 'width'), isUnderlined: attr(x, 'underline') === '1', effect: attr(x, 'effect') }
+  return { length, font: attr(f, 'name') || 'Arial', isBold: +attr(f, 'weight') >= 600, weight: +attr(f, 'weight') || 400, isItalic: attr(f, 'italic') === 'true', size: pt(x, 'size') || 9, charWidth: pt(f, 'width'), isUnderlined: attr(x, 'underline') === '1', effect: attr(x, 'effect') }
 }
 
 function readText(e) {

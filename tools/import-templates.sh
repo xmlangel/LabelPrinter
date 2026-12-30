@@ -1,5 +1,5 @@
 #!/bin/bash
-# P-touch Editor(macOS)의 템플릿, 글꼴을 앱의 템플릿 묶음으로 옮긴다. 프린터는 쓰지 않는다.
+# P-touch Editor(macOS)의 템플릿, 글꼴, 클립아트, 테두리를 앱의 템플릿 묶음으로 옮긴다. 프린터는 쓰지 않는다.
 set -euo pipefail
 cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -13,6 +13,8 @@ pids=()
 for ((k = 0; k < N; k++)); do "$WORK/import" "$WORK/library" $k $N 2>"$WORK/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || { cat "$WORK"/*.err >&2; exit 1; }; done
 find "$FONTS" -type f \( -iname '*.ttf' -o -iname '*.otf' \) -exec cp {} "$WORK/library/fonts/" \;
+swiftc -O import-clips.swift -o "$WORK/clips"
+"$WORK/clips" "$WORK/library" # 클립아트와 테두리. 글꼴을 먼저 복사해야 한다
 /usr/bin/python3 -I - "$WORK/library" <<'P'
 import glob, json, os, struct, sys
 d = sys.argv[1]

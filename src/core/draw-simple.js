@@ -1,20 +1,26 @@
 // 템플릿 없이 바로 만드는 라벨: 글자, 바코드, QR, 이미지
 import { encode } from './barcode.js'
-import { newCanvas, toBitmap } from './canvas.js'
+import { dithered, fillLetters, newCanvas, toBitmap } from './canvas.js'
 import { fail } from './errors.js'
 import { DPI } from './tape.js'
 
-export const DEFAULT_STYLE = { font: '', isBold: true, scale: 1, align: 'center', marginMM: 2 }
-const MAX_LINES = 5, GAP = 0.12, SAMPLE = '힣꿇Ågj|' // 줄마다 크기가 달라지지 않도록 기준 글자로 높이를 잰다
+export const DEFAULT_STYLE = { font: '', isBold: true, scale: 1, align: 'center', marginMM: 2, artSide: 'left', artScale: 1 }
+const GAP = 0.12, SAMPLE = '힣꿇Ågj|' // 줄마다 크기가 달라지지 않도록 기준 글자로 높이를 잰다
 export const dots = mm => Math.round((mm / 25.4) * DPI)
 
 export function drawSimple(content, style, tape) {
   const margin = dots(style.marginMM)
   if (content.type === 'text') {
-    const t = textBlock(content.text, style, tape.dots)
-    const ctx = newCanvas(t.width + 2 * margin, tape.dots)
-    t.draw(ctx, margin)
-    return toBitmap(ctx)
+    const { art } = content, t = !art || content.text.trim() ? textBlock(content.text, style, tape.dots) : null
+    const h = art ? Math.round(tape.dots * style.artScale) : 0, w = art ? Math.max(1, Math.round((art.width * h) / art.height)) : 0
+    const gap = t ? Math.round(tape.dots * 0.1) : 0, sides = { left: [1, 0], right: [0, 1], both: [1, 1] }[style.artSide].map(n => n && art ? w + gap : 0)
+    const ctx = newCanvas((t ? t.width + sides[0] + sides[1] : w) + 2 * margin, tape.dots), y = Math.round((tape.dots - h) / 2)
+    const draw = (c, x) => { c.imageSmoothingQuality = 'high'; c.drawImage(art, x, y, w, h) }
+    const put = x => content.isPhoto ? dithered(ctx, c => draw(c, x)) : draw(ctx, x)
+    if (art && (sides[0] || !t)) put(margin) // 글자가 없으면 그림 하나만 넣는다
+    if (art && t && sides[1]) put(margin + sides[0] + t.width + gap)
+    t?.draw(ctx, margin + sides[0])
+    return { ...toBitmap(ctx), isTiny: t?.isTiny }
   }
   if (content.type === 'barcode') return drawBarcode(content.text, style, tape, margin)
   if (content.type === 'qr') return drawQR(content.text, content.caption, style, tape, margin)
@@ -51,23 +57,21 @@ function textBlock(raw, style, height) {
   while (rows.length && !rows.at(-1)) rows.pop()
   while (rows.length && !rows[0]) rows.shift()
   if (!rows.length) throw fail('empty')
-  if (rows.length > MAX_LINES) throw fail('badInput', `글자는 ${MAX_LINES}줄까지 넣을 수 있습니다.`)
   const ctx = new OffscreenCanvas(1, 1).getContext('2d')
   const font = size => `${style.isBold ? 'bold ' : ''}${size}px "${style.font}", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif`
   const ink = s => { const m = ctx.measureText(s); return { l: m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight, a: m.actualBoundingBoxAscent, d: m.actualBoundingBoxDescent } }
   ctx.font = font(100)
   const ref = ink(SAMPLE), units = rows.length + (rows.length - 1) * GAP, line = (height / units) * style.scale
   const size = (100 * line) / (ref.a + ref.d)
-  if (size < 9) throw fail('badInput', '글자가 너무 작아 읽을 수 없습니다. 줄 수를 줄이거나 크기를 키우세요.')
   ctx.font = font(size)
   const inks = rows.map(ink), width = Math.ceil(Math.max(...inks.map(b => b.l + b.r)))
   return {
-    width,
+    width, isTiny: size < 9, // 180dpi 에서 읽기 어려운 크기
     draw(target, x, top = 0) {
       target.font = font(size); target.textAlign = 'left'
       inks.forEach((b, i) => {
         const spare = width - b.l - b.r, dx = style.align === 'left' ? 0 : style.align === 'center' ? spare / 2 : spare
-        target.fillText(rows[i], x + dx + b.l, top + (height - line * units) / 2 + i * line * (1 + GAP) + (ref.a * size) / 100)
+        fillLetters(target, rows[i], x + dx + b.l, top + (height - line * units) / 2 + i * line * (1 + GAP) + (ref.a * size) / 100)
       })
     }
   }

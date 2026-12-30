@@ -1,16 +1,17 @@
 // 읽은 템플릿을 캔버스에 그린다. 실행할 때 P-touch Editor 는 필요 없다.
 import { encode } from './barcode.js'
-import { newCanvas, toBitmap } from './canvas.js'
+import { dithered, fillLetters, newCanvas, toBitmap } from './canvas.js'
 import { fail } from './errors.js'
 import { DPI, TAPES } from './tape.js'
 
 const KOREAN = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'
 const ALIASES = { // 맥과 윈도우에서 이름이 다른 글꼴
   'ＭＳ ゴシック': '"MS Gothic", "Osaka-Mono", "Hiragino Sans"', 'ＭＳ Ｐゴシック': '"MS PGothic", "Hiragino Sans"',
+  'Apple SD 산돌고딕 Neo': '"Apple SD Gothic Neo"', // 한국어 맥에서 만든 파일에 적히는 이름
   '宋体': 'SimSun, "Songti SC"', '黑体': 'SimHei, "Heiti SC"'
 }
-const isCJK = r => r.font in ALIASES
-const css = (r, size) => `${r.isItalic ? 'italic ' : ''}${r.isBold ? 'bold ' : ''}${size}px "${r.font}", ${ALIASES[r.font] ? ALIASES[r.font] + ', ' : ''}${KOREAN}`
+const isApple = r => r.font.startsWith('Apple SD'), isCJK = r => r.font in ALIASES && !isApple(r)
+const css = (r, size) => `${r.isItalic ? 'italic ' : ''}${isApple(r) ? `${r.weight} ` : r.isBold ? 'bold ' : ''}${size}px "${r.font}", ${ALIASES[r.font] ? ALIASES[r.font] + ', ' : ''}${KOREAN}`
 
 /** 이 템플릿을 그리기 전에 불러와야 하는 글꼴. */
 export const fontsOf = doc => [...new Set(doc.objects.filter(o => o.type === 'text').flatMap(o => o.runs.map(r => css(r, 20))))]
@@ -82,7 +83,10 @@ const DRAW = {
     for (const y of o.rows) { ctx.moveTo(o.x, o.y + y); ctx.lineTo(o.x + w, o.y + y) }
     ctx.stroke()
   },
-  image(ctx, o, { images }) { if (images[o.file]) ctx.drawImage(images[o.file], o.x, o.y, o.w, o.h) },
+  image: (ctx, o, { images }) => images[o.file] && turned(ctx, o, (w, h) => {
+    const draw = c => c.drawImage(images[o.file], 0, 0, w, h)
+    if (o.isDithered) dithered(ctx, draw); else draw(ctx)
+  }),
   art(ctx, o, { images }) {
     if (!images[o.file]) return
     ctx.globalCompositeOperation = 'multiply' // 흰 바탕이 뒤를 가리지 않게 한다
@@ -171,7 +175,7 @@ function measure(ctx, runs, charSpace = 0) {
     p.space = p.t && charSpace ? (isCJK(p.r) ? m.width / p.t.length : meanWidth(ctx)) * charSpace : 0
     p.width = p.t ? (m.width + p.space * p.t.length) * p.stretch : 0
     // 한중일 글꼴은 맥과 윈도우의 줄 높이가 달라 원래 글꼴의 값을 쓴다
-    const [a, d] = isCJK(p.r) ? [p.r.size * 0.86, p.r.size * 0.14] : [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent]
+    const [a, d] = isApple(p.r) ? [p.r.size * 0.9, p.r.size * 0.3] : isCJK(p.r) ? [p.r.size * 0.86, p.r.size * 0.14] : [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent]
     width += p.width; up = Math.max(up, a); down = Math.max(down, d)
   }
   if (charSpace) width -= runs.at(-1).space * runs.at(-1).stretch // 마지막 글자 뒤는 띄우지 않는다
@@ -193,6 +197,7 @@ function drawText(ctx, o, page, value, w, h) {
   let rows = linesOf(o, value)
   if (o.wraps) rows = rows.flatMap(r => wrap(ctx, r, w))
   const lines = rows.map(r => measure(ctx, r, o.charSpace)), gap = l => (l.up + l.down) * (o.lineSpace ?? 0)
+  if (o.align === 'EQUALLEN') lines.forEach(l => spread(l, w))
   const width = Math.max(...lines.map(l => l.width)), height = lines.reduce((a, l) => a + l.up + l.down + gap(l), 0) - gap(lines.at(-1))
   if (!width) return
   const isEdited = value !== undefined && value !== o.text
@@ -209,6 +214,14 @@ function drawText(ctx, o, page, value, w, h) {
     ctx.restore()
     y += (l.down + gap(l)) * k
   }
+}
+
+/** 양끝 맞춤. 글자 사이를 벌려 줄을 폭에 맞춘다. */
+function spread(line, w) {
+  const n = line.runs.reduce((a, p) => a + [...p.t].length, 0), extra = (w - line.width) / (n - 1)
+  if (n < 2 || extra <= 0) return
+  for (const p of line.runs) { p.space += extra / p.stretch; p.width += extra * [...p.t].length }
+  line.width = w
 }
 
 /** 세로쓰기. 글자를 위에서 아래로 놓고, 줄은 오른쪽에서 왼쪽으로 간다. */
@@ -264,6 +277,6 @@ function letters(ctx, page, r, t, width, line) {
     case 'REVERSAL':
       ctx.fillRect(x, y - line.up, width, line.up + line.down); ctx.fillStyle = '#fff'
       return ctx.fillText(t, x, y)
-    default: ctx.fillText(t, x, y)
+    default: fillLetters(ctx, t, x, y)
   }
 }
