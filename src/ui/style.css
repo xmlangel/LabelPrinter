@@ -71,6 +71,7 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #artList span { flex: 1; min-width: 0; margin: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub) }
 #artList input, #artList textarea { flex: 1 0 100% }
 #artList select { flex: none; width: 88px; height: var(--small); line-height: 26px }
+#artList .kind { flex: 1 0 100%; width: 100% }
 #artList button { width: var(--small); height: var(--small); padding: 0 }
 #artOff { height: var(--small) }
 #artSet { margin-top: 12px }

@@ -29,7 +29,7 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. Mac과 Windows에
 
 ## 할 수 있는 것
 
-- 글자 사이에 QR, 바코드(CODE128), 이미지, 클립아트 넣기. 개수와 줄 수 제한 없음
+- 글자 사이에 QR, [바코드 14종](#바코드-종류), 이미지, 클립아트 넣기. 개수와 줄 수 제한 없음
 - [템플릿 36개](#템플릿)와 클립아트 3,937개 기본 제공
 - [테두리 115개](#테두리-넣기)
 - P-touch에서 만든 `.lbx` 파일 열기
@@ -174,6 +174,12 @@ P-touch 내장 클립아트를 사용한 `.lbx` 파일은 클립아트가 공백
 
 「라벨 만들기」 탭의 글자 칸에서 넣을 곳을 누르고 오른쪽 목록에서 클립아트를 누르면 들어갑니다.
 
+### 바코드 종류
+
+「라벨 만들기」 탭에서 「바코드」를 누르면 내용 칸 위에서 종류를 고를 수 있습니다. 한글은 DataMatrix, PDF417, Aztec과 QR에만 들어갑니다.
+
+![고를 수 있는 바코드 14종](docs/images/barcodes.png)
+
 ### 테두리 넣기
 
 「라벨 만들기」 탭의 오른쪽 목록에서 「테두리」를 누르고 모양을 고릅니다. 라벨이 길어지면 테두리도 따라 늘어납니다. 「장식」 테두리는 12mm 이상 테이프에서 쓸 수 있습니다.
@@ -201,10 +207,12 @@ P-touch 내장 클립아트를 사용한 `.lbx` 파일은 클립아트가 공백
 | [FreeSVG](https://freesvg.org) (장식 12개) | OpenClipart | [CC0 1.0](assets/frames/CC0-1.0.txt) |
 | [Rough.js](https://github.com/rough-stuff/rough) (손그림 6개) | Preet Shihn | [MIT](assets/frames/roughjs-LICENSE.txt) |
 
+바코드와 QR은 [bwip-js](https://github.com/metafloor/bwip-js)(Mark Warren, [MIT](docs/bwip-js-LICENSE.txt))로 만듭니다. 무료로 쓸 수 있는 규격만 넣었습니다. QR Code는 DENSO WAVE INCORPORATED의 등록상표입니다.
+
 ## 라이선스
 
 [GPL-3.0](LICENSE). 원본인 RolandWarburton/ptouch-print와 같습니다.
 
 Brother와 관계없는 개인 프로젝트입니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
 
-최종 갱신: 2026-12-31 04:46 KST
+최종 갱신: 2026-12-31 04:58 KST

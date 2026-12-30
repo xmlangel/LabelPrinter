@@ -12,7 +12,7 @@ export const dots = mm => Math.round((mm / 25.4) * DPI)
 
 /** 그림, 바코드, QR 은 글자 왼쪽이나 오른쪽에 놓고, 글자가 없으면 그것만 차례대로 놓는다. frame 이 있으면 모두 테두리 안에 넣는다. */
 export function drawSimple({ text, inline, arts = [], frame }, style, tape) {
-  // arts: { type: 'barcode' | 'qr', text, side } 또는 { image, isPhoto, side }
+  // arts: { type: 'barcode' | 'qr', kind, text, side } 또는 { image, isPhoto, side }
   const space = frame ? frameSpace(frame, tape.dots) : { left: 0, right: 0, top: 0, bottom: 0 }, height = tape.dots - space.top - space.bottom
   const pieces = arts.filter(a => a.image || a.text.trim()).map(a => ({ side: a.side, ...PIECE[a.type ?? 'art'](a, style, height) }))
   const t = !pieces.length || text.trim() ? textBlock(text, style, height, inline) : null
@@ -37,10 +37,11 @@ const PIECE = {
     const h = Math.round(height * style.artScale), dy = Math.round((height - h) / 2), w = Math.max(1, Math.round((a.image.width * h) / a.image.height))
     return { width: w, draw: (c, x, y) => drawArt(c, a, x, y + dy, w, h) }
   },
-  barcode({ text }, style, height) {
-    const code = encode('CODE128', text), m = 2 // 막대 하나 0.28mm
+  barcode({ text, kind = 'CODE128' }, style, height) {
+    const code = encode(kind, text), m = 2 // 막대 하나 0.28mm
+    if (code.cells) return cells(code, kind, height)
     const th = height >= 50 ? Math.floor(height / 4) : 0 // 낮은 자리에는 막대만 넣는다
-    const t = th ? textBlock(text.trim(), { ...style, scale: 1, align: 'center' }, th) : null
+    const t = th ? textBlock(code.text, { ...style, scale: 1, align: 'center' }, th) : null
     const bars = code.width * m, width = Math.max(bars, t?.width ?? 0)
     return {
       width, edge: 10 * m, quiet: 10 * m, // 규격의 좌우 여백 10모듈
@@ -51,14 +52,20 @@ const PIECE = {
       }
     }
   },
-  qr({ text }, style, height) {
-    const code = encode('QRCODE', text), m = Math.floor(height / code.rows)
-    if (m < 2) throw fail('barcode', 'QR 이 들어갈 자리가 작습니다. 글자 줄 수나 QR 내용을 줄이거나, 자리를 왼쪽·오른쪽으로 바꾸세요.')
-    const dy = Math.floor((height - m * code.rows) / 2)
-    return {
-      width: m * code.cols, quiet: 4 * m,
-      draw(ctx, x, y) { code.cells.forEach((v, i) => { if (v) ctx.fillRect(x + (i % code.cols) * m, y + dy + Math.floor(i / code.cols) * m, m, m) }) }
-    }
+  qr: ({ text }, style, height) => cells(encode('QRCODE', text), 'QRCODE', height)
+}
+
+const QUIET = { QRCODE: 4, PDF417: 2, DATAMATRIX: 2, AZTEC: 2 } // 규격의 여백 모듈. DataMatrix 는 1, Aztec 은 0 이지만 글자와 붙지 않게 둔다
+
+/** 네모 칸으로 된 코드. */
+function cells(code, kind, height) {
+  const m = Math.min(Math.floor(height / code.rows / code.ratio), kind === 'PDF417' ? 3 : Infinity), h = m * code.ratio // PDF417 은 옆으로 길어 크게 두지 않는다
+  const name = kind === 'QRCODE' ? 'QR' : '코드'
+  if (m < 2) throw fail('barcode', `${name}${name === 'QR' ? ' 이' : '가'} 들어갈 자리가 작습니다. 글자 줄 수나 ${name} 내용을 줄이거나, 자리를 왼쪽·오른쪽으로 바꾸세요.`)
+  const dy = Math.floor((height - h * code.rows) / 2)
+  return {
+    width: m * code.cols, quiet: QUIET[kind] * m, edge: kind === 'QRCODE' ? undefined : QUIET[kind] * m,
+    draw(ctx, x, y) { code.cells.forEach((v, i) => { if (v) ctx.fillRect(x + (i % code.cols) * m, y + dy + Math.floor(i / code.cols) * h, m, h) }) }
   }
 }
 

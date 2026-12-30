@@ -5,6 +5,7 @@ import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
 import { clipImage, clipList, clipText, clipThumb, trimmed } from './art.js'
 import { frameList } from './frames.js'
+import { BARCODES, barcodeHint } from '../core/barcode.js'
 import { packArt, unpackArt } from './keep.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
@@ -431,7 +432,9 @@ function showList() {
     ...inlineCodes().map(img => {
       const a = inlineArts.get(img.dataset.art), remove = () => { img.remove(); redraw() }
       const row = artRow(a, 'inline', to => { const now = inlineArts.get(img.dataset.art); img.remove(); setArts([...arts, { ...now, side: to }]) }, [listButton(a, '×', '빼기', remove)])
-      row.append(codeInput(a, text => inlineArts.set(img.dataset.art, { ...inlineArts.get(img.dataset.art), text }), img))
+      const set = part => inlineArts.set(img.dataset.art, { ...inlineArts.get(img.dataset.art), ...part })
+      if (a.type === 'barcode') row.append(kindSelect(a, kind => set({ kind })))
+      row.append(codeInput(a, text => set({ text }), img))
       row.dataset.art = img.dataset.art
       return row
     }),
@@ -441,7 +444,9 @@ function showList() {
       up.disabled = i === 0
       const move = to => { const x = arts[i]; if (to !== 'inline') return setArts(arts.map((y, k) => k === i ? { ...y, side: to } : y)); setArts(without()); insertArt(x) }
       const row = artRow(a, a.side, move, [up, listButton(a, '×', '빼기', () => setArts(without()))])
-      if (!a.image) row.append(codeInput(a, text => { arts = arts.map((x, k) => k === i ? { ...x, text } : x) }))
+      const set = part => { arts = arts.map((x, k) => k === i ? { ...x, ...part } : x) }
+      if (a.type === 'barcode') row.append(kindSelect(a, kind => set({ kind })))
+      if (!a.image) row.append(codeInput(a, text => set({ text })))
       return row
     }))
 }
@@ -464,15 +469,30 @@ function listButton(a, text, label, onclick) {
 
 /** QR 과 바코드의 내용. 쓰는 동안에는 목록을 다시 만들지 않아야 커서가 남는다. */
 function codeInput(a, save, img) {
-  const box = Object.assign(document.createElement(a.type === 'qr' ? 'textarea' : 'input'), { rows: 1, value: a.text, placeholder: a.type === 'qr' ? 'QR 내용 (글자·주소)' : '바코드 내용 (영문·숫자·기호)' })
+  const box = Object.assign(document.createElement(a.type === 'qr' ? 'textarea' : 'input'), { rows: 1, value: a.text, placeholder: a.type === 'qr' ? 'QR 내용 (글자·주소)' : `내용: ${barcodeHint(a.kind ?? 'CODE128')}` })
   box.setAttribute('aria-label', `${a.name} 내용`)
   box.oninput = () => { save(box.value); message = ''; redraw() }
   box.onfocus = () => img?.classList.add('now'); box.onblur = () => img?.classList.remove('now')
   return box
 }
 
+/** 바코드 종류. 고르면 내용 칸의 안내도 바뀐다. */
+function kindSelect(a, save) {
+  const box = document.createElement('select')
+  box.className = 'kind'; box.setAttribute('aria-label', '바코드 종류')
+  box.append(...BARCODES.map(([label, kinds]) => { const g = Object.assign(document.createElement('optgroup'), { label }); g.append(...Object.entries(kinds).map(([k, v]) => option(k, v))); return g }))
+  box.value = a.kind ?? 'CODE128'
+  box.onchange = () => {
+    lastKind = box.value; save(lastKind); message = ''
+    box.parentElement.querySelector('input').placeholder = `내용: ${barcodeHint(lastKind)}`
+    redraw()
+  }
+  return box
+}
+
+let lastKind = 'CODE128' // 다음에 넣는 바코드도 같은 종류로 시작한다
 function addCode(type, name) {
-  const side = $('artPlace').value, code = { type, name, text: '', side }
+  const side = $('artPlace').value, code = { type, name, text: '', side, ...(type === 'barcode' && { kind: lastKind }) }
   message = ''
   if (side !== 'inline') { setArts([...arts, code]); return $('artList').lastElementChild.querySelector('input, textarea').focus() }
   insertArt(code)
