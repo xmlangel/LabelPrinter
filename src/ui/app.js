@@ -20,6 +20,8 @@ let zoom = null, shownZoom = FULL // zoom 이 null 이면 페이지 맞춤
 
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text })
 const tapeOf = item => TAPES.find(t => Math.abs(t.pt - item.width) < 0.6)
+/** 템플릿이 원래 만들어진 폭. 이 프린터에 없는 폭(36mm 등)도 알려 준다. */
+const ownWidth = item => tapeOf(item)?.name ?? `${Math.round((item.width / 72) * 25.4)}mm`
 const tape = () => findTape(Number($('tape').value))
 
 function setMode(next) {
@@ -71,8 +73,9 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
     $('zoomOut').disabled = z <= MIN_ZOOM; $('zoomIn').disabled = z >= MAX_ZOOM
   }
   const missing = mode === 'template' && selected?.missing ? ` · 표시하지 못하는 그림 ${selected.missing}개` : ''
+  const refit = mode === 'template' && selected && ownWidth(selected.item) !== tape().name ? ` · 원래 ${ownWidth(selected.item)}용을 ${tape().name}에 맞춤` : ''
   const tiny = label?.isTiny ? ' · 글자가 작아 읽기 어려울 수 있습니다' : ''
-  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${missing}${tiny}` : ''
+  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${refit}${missing}${tiny}` : ''
   $('error').textContent = error || message
   updatePrint()
 }
@@ -110,11 +113,13 @@ function showItems() {
   $('count').textContent = items.length ? `템플릿 ${shown.length}개` : '템플릿이 없습니다. 「파일 추가」로 템플릿 묶음(.zip)이나 .lbx 파일을 넣으세요.'
   $('grid').replaceChildren(...shown.map(item => {
     const b = document.createElement('button'), pic = document.createElement('span'), name = document.createElement('span'), src = thumbnail(item)
-    b.title = [item.name, item.category, tapeOf(item)?.name].filter(Boolean).join(' · ')
+    b.title = [item.name, item.category, ownWidth(item)].filter(Boolean).join(' · ')
     b.setAttribute('aria-pressed', selected?.item.id === item.id)
     b.dataset.id = item.id; pic.className = 'pic'; name.className = 'name'; name.textContent = item.name
     pic.append(src ? Object.assign(new Image(), { src, loading: 'lazy', alt: '' }) : myPicture(item))
-    b.append(pic, name); b.onclick = () => choose(item)
+    b.append(pic, name)
+    if (!width) b.append(Object.assign(document.createElement('span'), { className: 'own', textContent: ownWidth(item) }))
+    b.onclick = () => choose(item)
     return b
   }))
 }

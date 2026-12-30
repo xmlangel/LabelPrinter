@@ -107,6 +107,9 @@ main.solo #stage { flex: 1; max-height: none }
 .grid .pic { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; color: var(--sub) }
 .grid img, .grid canvas { max-width: 100%; max-height: 100%; outline: 1px solid var(--off) }
 .grid .name { width: 100%; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px }
+.grid button { position: relative }
+.grid .name:has(+ .own) { padding-right: 48px; text-align: left }
+.grid .own { position: absolute; bottom: 8px; right: 8px; padding: 0 6px; border-radius: 4px; background: var(--accent); color: #fff; font-size: 12px; line-height: 18px; font-weight: 600 } /* 원래 폭 */
 #place { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line) }
 #path { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: text; font-size: 12px; line-height: 18px; color: var(--sub) }
 #copyPath { min-width: 100px } /* 「복사했습니다」로 바뀌어도 폭이 그대로다 */
