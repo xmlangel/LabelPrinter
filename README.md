@@ -36,11 +36,21 @@ Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 
 
 ![저장한 라벨 목록 화면](docs/images/saved.png)
 
-## Windows에 설치
+## 설치
 
-[릴리스](https://github.com/xmlangel/LabelPrinter/releases/latest)에서 `LabelPrinter-Setup-<버전>.exe`를 받아 실행합니다. 64비트 Windows용이며, 관리자 권한 없이 지금 쓰는 계정에만 설치됩니다. 새 버전은 그 위에 다시 설치하면 되고, 앱을 제거해도 저장한 라벨은 남습니다.
+설치 파일은 [릴리스](https://github.com/xmlangel/LabelPrinter/releases/latest)에 있습니다. 앱을 제거해도 저장한 라벨은 남습니다.
+
+### Windows
+
+`LabelPrinter-Setup-<버전>.exe`를 받아 실행합니다. 64비트 Windows용이며, 관리자 권한 없이 지금 쓰는 계정에만 설치됩니다. 새 버전은 그 위에 다시 설치하면 됩니다.
 
 설치 파일에 코드 서명이 없어 Windows가 「PC 보호」 창을 띄울 수 있습니다. 그때는 「추가 정보」를 누르고 「실행」을 고르면 됩니다.
+
+### macOS
+
+`LabelPrinter-<버전>-mac-arm64.dmg`를 열고 Label Printer를 응용 프로그램 폴더로 끌어 넣습니다. Apple Silicon(M1 이후) 맥용이며, Intel 맥에서는 실행되지 않습니다.
+
+Apple의 공증을 받지 않은 앱이라 처음 열 때 막힙니다. 한 번 열어 본 뒤 「시스템 설정 → 개인정보 보호 및 보안」 아래쪽에서 「그래도 열기」를 누르면 됩니다.
 
 ## 실행과 빌드
 
@@ -48,7 +58,7 @@ Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 
 npm install
 npm start          # 실행
 npm test           # 테스트
-npm run dist:mac   # dist/mac-arm64/Label Printer.app
+npm run dist:mac   # dist/LabelPrinter-<버전>-mac-arm64.dmg
 npm run dist:win   # dist/LabelPrinter-<버전>-win.zip
 ```
 

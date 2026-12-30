@@ -29,7 +29,8 @@
     ],
     "npmRebuild": false,
     "mac": {
-      "target": "dir",
+      "target": "dmg",
+      "artifactName": "LabelPrinter-${version}-mac-${arch}.${ext}",
       "category": "public.app-category.utilities",
       "identity": "-",
       "hardenedRuntime": false
