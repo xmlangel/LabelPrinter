@@ -1,4 +1,7 @@
-// P-touch 에 내장된 클립아트와 테두리. 그림은 템플릿 묶음에 있고, 글꼴로 된 클립아트는 글자로 그린다.
+// 클립아트와 테두리. 오픈소스 클립아트는 앱에 들어 있고(assets/clips), P-touch 의 것은 템플릿 묶음에 있다. 글꼴로 된 클립아트는 글자로 그린다.
+const OPEN = 'app://local/assets/clips/'
+const OPEN_FONTS = { 'Label Noto Emoji': ['NotoEmoji.ttf', '300 700'], 'Label Material Icons': ['materialdesignicons.woff2', '400'] }
+for (const [family, [file, weight]] of Object.entries(OPEN_FONTS)) document.fonts.add(new FontFace(family, `url("${OPEN}${file}")`, { weight }))
 const at = p => 'app://local/library/' + p.split('/').map(encodeURIComponent).join('/')
 const RATIOS = [1, 1.3, 1.7, 2.2, 2.8, 8], PX = 5 // tools/import-clips.swift 와 같아야 한다. PX: 그림의 1pt
 const FONT_BOX = 512, ASCENT = 0.811 // 글꼴의 기준선 위 높이
@@ -14,13 +17,21 @@ const canvas = (w, h) => {
   return ctx
 }
 
+/** 글꼴로 된 클립아트의 글자. U+FE0E 를 붙이지 않으면 컴퓨터의 컬러 이모지로 바뀔 수 있다. */
+export const clipText = clip => String.fromCodePoint(clip.code) + (clip.font === 'Label Noto Emoji' ? '\uFE0E' : '')
+
 export const clipThumb = clip => at(`clips/${clip.file}`)
 
 /** 클립아트가 놓일 네모 전체를 그림으로 준다. */
 export async function clipImage(clip) {
   if (clip.file) return bitmapOf(`clips/${clip.file}`)
-  const font = `${FONT_BOX}px "${clip.font}"`, text = String.fromCodePoint(clip.code)
+  const font = `${FONT_BOX}px "${clip.font}"`, text = clipText(clip)
   if (!(await document.fonts.load(font, text)).length) throw new Error('클립아트 글꼴이 없습니다. 템플릿 묶음을 다시 추가하세요.')
+  if (clip.font in OPEN_FONTS) { // 글꼴마다 자리가 달라 넉넉히 그린다. 남는 자리는 trimmed 가 잘라 낸다
+    const ctx = canvas(FONT_BOX * 2, FONT_BOX * 2)
+    ctx.font = font; ctx.fillText(text, FONT_BOX / 2, FONT_BOX * 1.4)
+    return ctx.canvas.transferToImageBitmap()
+  }
   const ctx = canvas(FONT_BOX, FONT_BOX)
   ctx.font = font; ctx.fillText(text, 0, FONT_BOX * ASCENT)
   return ctx.canvas.transferToImageBitmap()
@@ -68,6 +79,9 @@ export async function builtIn(o) {
 
 /** 고를 수 있는 클립아트. [{ title, clips }] */
 export async function clipList() {
-  const r = await fetch(at('clips.json')).catch(() => null)
-  return r?.ok ? r.json() : []
+  const [open, ptouch] = await Promise.all([`${OPEN}clips.json`, at('clips.json')].map(async url => {
+    const r = await fetch(url).catch(() => null)
+    return r?.ok ? r.json() : []
+  }))
+  return [...open, ...ptouch]
 }

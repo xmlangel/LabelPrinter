@@ -3,7 +3,7 @@ import { CLIP, DEFAULT_STYLE, dots, drawSimple } from '../core/draw-simple.js'
 import { drawTemplate, drawWhole } from '../core/draw-template.js'
 import { tooLong } from '../core/printer.js'
 import { DPI, findTape, lengthMM, MAX_DOTS, TAPES } from '../core/tape.js'
-import { clipImage, clipList, clipThumb, trimmed } from './art.js'
+import { clipImage, clipList, clipText, clipThumb, trimmed } from './art.js'
 import { packArt, unpackArt } from './keep.js'
 import { loadTemplate, registerFonts, thumbnail } from './load.js'
 
@@ -236,17 +236,17 @@ async function loadClips() {
     const name = c.title.replace(/^DP_/, ''), title = SAME[name] ?? name
     groups.set(title, [...groups.get(title) ?? [], ...c.clips.map((x, k) => ({ ...x, key: `${i}-${k}` }))])
   }
-  clips = [...groups].map(([title, clips]) => ({ title, clips })).sort((a, b) => a.title.localeCompare(b.title, 'ko'))
+  clips = [...groups].map(([title, clips]) => ({ title, clips })).sort((a, b) => (a.title === '기타') - (b.title === '기타') || a.title.localeCompare(b.title, 'ko'))
   showClips()
 }
 
 function showClips() {
   const word = $('clipSearch').value.trim().toLowerCase()
   // 번호만 있는 클립아트는 분류 이름으로 찾는다
-  const groups = word ? clips.map(c => c.title.toLowerCase().includes(word) ? c : { ...c, clips: c.clips.filter(x => x.name.toLowerCase().includes(word)) }).filter(c => c.clips.length) : clips
+  const groups = word ? clips.map(c => c.title.toLowerCase().includes(word) ? c : { ...c, clips: c.clips.filter(x => `${x.name} ${x.words ?? ''}`.toLowerCase().includes(word)) }).filter(c => c.clips.length) : clips
   const total = groups.reduce((a, c) => a + c.clips.length, 0)
   found = groups.flatMap(c => [{ heading: c.title, count: c.clips.length }, ...c.clips])
-  $('clipCount').textContent = !clips.length ? '클립아트가 없습니다. 템플릿 탭의 「파일 추가」로 템플릿 묶음(.zip)을 넣으세요.' : `클립아트 ${total.toLocaleString()}개`
+  $('clipCount').textContent = `클립아트 ${total.toLocaleString()}개`
   $('clipIndex').replaceChildren(...groups.map(c => {
     const b = Object.assign(document.createElement('button'), { textContent: c.title, title: `${c.title} ${c.clips.length}개` })
     b.dataset.title = c.title; b.onclick = () => jumpTo(c.title)
@@ -298,8 +298,8 @@ function addClips() {
     b.title = clip.name; b.setAttribute('aria-label', `클립아트 ${clip.name}`); b.dataset.key = clip.key
     pic.className = 'pic'
     if (clip.file) pic.append(Object.assign(new Image(), { src: clipThumb(clip), loading: 'lazy', alt: '' }))
-    else { pic.style.fontFamily = `"${clip.font}"`; pic.textContent = String.fromCodePoint(clip.code) }
-    b.append(pic); b.onclick = () => addArt(() => clipImage(clip), { name: clip.font ? '클립아트' : clip.name })
+    else { pic.style.fontFamily = `"${clip.font}"`; pic.textContent = clipText(clip) }
+    b.append(pic); b.onclick = () => addArt(() => clipImage(clip), { name: clip.font && !clip.words ? '클립아트' : clip.name })
     return b
   }))
 }

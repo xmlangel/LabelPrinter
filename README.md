@@ -2,7 +2,7 @@
 
 Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 코드로 동작하며, P-touch Editor가 없어도 쓸 수 있습니다.
 
-최종 갱신: 2026-12-31 03:13 KST
+최종 갱신: 2026-12-31 03:18 KST
 
 ![라벨 만들기 화면. 이미지와 글자, QR을 한 줄에 넣은 모습](docs/images/make.png)
 
@@ -15,7 +15,7 @@ Brother PT-P700 라벨 프린터용 앱입니다. macOS와 Windows에서 같은 
 - 템플릿 라벨과 미리보기
 - 글자, QR, 바코드(CODE128), 이미지, 클립아트를 글자 사이나 옆에 여러 개 넣기: 글자 줄 수에는 제한이 없습니다.
 - 만든 라벨을 이름을 붙여 저장하고 다시 열기(앱 데이터 폴더의 `saved/`)
-- 클립아트 찾기: P-touch Editor에서 가져온 클립아트를 분류 색인이나 이름으로 찾습니다.
+- 오픈소스 클립아트 3,937개: 설치하면 바로 쓸 수 있고, 분류 색인이나 한글·영문 이름으로 찾습니다. P-touch Editor에서 가져온 클립아트도 함께 나옵니다.
 - 끼워진 테이프의 폭과 색 자동 인식
 - 여러 장 이어서 인쇄(20장까지): 앞쪽 빈 테이프가 첫 장에만 나옵니다.
 - 앞 여백 자르기 켬/끔: 끄면 빈 테이프 약 24mm가 라벨 앞에 붙어 나옵니다.
@@ -71,7 +71,19 @@ P-touch Editor가 설치된 맥에서 `npm run templates`를 실행하면 템플
 
 프로젝트의 `lbx/`는 git에서 제외한 폴더입니다. `lbx/mine`은 앱 데이터 폴더의 `lbx`로 연결된 바로가기이고, `lbx/ptouch`는 P-touch 원본 템플릿의 사본입니다. 저장소를 새로 받으면 이 폴더는 없습니다.
 
-템플릿, 글꼴, 클립아트, 테두리의 저작권은 Brother와 각 권리자에게 있으므로 저장소와 배포 파일에 넣지 않습니다.
+P-touch Editor에서 가져온 템플릿, 글꼴, 클립아트, 테두리의 저작권은 Brother와 각 권리자에게 있으므로 저장소와 배포 파일에 넣지 않습니다.
+
+## 기본 클립아트
+
+앱에 들어 있는 클립아트는 모두 공개된 오픈소스입니다. 글꼴 파일은 원본 그대로이고, 분류와 한글 검색어를 담은 목록만 새로 만들었습니다. 라이선스 전문은 [assets/clips](assets/clips)에 함께 있습니다.
+
+| 이름 | 만든 곳 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|
+| [Noto Emoji](https://github.com/googlefonts/noto-emoji) | Google | [OFL 1.1](assets/clips/NotoEmoji-OFL.txt) | 이모지, 동물, 음식 등의 흑백 그림 |
+| [Material Design Icons 7.4.47](https://github.com/Templarian/MaterialDesign) | Pictogrammers | [Apache 2.0](assets/clips/materialdesignicons-LICENSE.txt) | 집, 공구, 교통, 사무 등의 그림 |
+| [Unicode CLDR 48](https://github.com/unicode-org/cldr-json) | Unicode | [Unicode License](assets/clips/CLDR-LICENSE.txt) | 이모지의 한글 이름과 검색어 |
+
+Material Design Icons에서 상표와 화면 단추용 그림은 뺐습니다. 목록은 `python3 tools/build-clips.py`로 다시 만듭니다.
 
 ## 원본 출처
 

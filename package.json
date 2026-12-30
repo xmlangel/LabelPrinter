@@ -21,6 +21,7 @@
     "icon": "src/icon.png",
     "files": [
       "src/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "asarUnpack": [
