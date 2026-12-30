@@ -11,7 +11,8 @@ import { Saved } from './saved.js'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const isCheck = process.argv.includes('--check-templates') && !app.isPackaged
 app.setPath('userData', path.join(app.getPath('appData'), 'ggulbam-label'))
-if (!isCheck && !app.requestSingleInstanceLock()) app.quit()
+if (!isCheck && !app.requestSingleInstanceLock()) app.exit()
+app.on('second-instance', showWindow) // 이미 켜져 있으면 그 창을 앞으로 가져온다
 
 const library = new Library(path.join(app.getPath('userData'), 'library'), path.join(app.getPath('userData'), 'lbx'))
 const saved = new Saved(path.join(app.getPath('userData'), 'saved'))
@@ -47,6 +48,14 @@ function openWindow(page, options = {}) {
   w.webContents.on('will-navigate', e => e.preventDefault())
   w.loadURL(`app://local/src/ui/${page}`)
   return w
+}
+
+function showWindow() {
+  if (!app.isReady()) return
+  const w = BrowserWindow.getAllWindows()[0] ?? openWindow('index.html')
+  if (w.isMinimized()) w.restore()
+  w.show()
+  w.focus()
 }
 
 handle('status', () => printer.status())
