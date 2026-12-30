@@ -4,6 +4,7 @@ import { fail } from '../core/errors.js'
 import { EDITOR_LITE, PRODUCT, VENDOR } from './usb-ids.js'
 
 const USBPRINT = '{28d78fad-5a12-11d1-ae5b-0000f803a8c2}' // GUID_DEVINTERFACE_USBPRINT
+const USB_DEVICE = '{a5dcbf10-6530-11d2-901f-00c04fb951ed}' // GUID_DEVINTERFACE_USB_DEVICE
 const PRESENT = 0 // CM_GET_DEVICE_INTERFACE_LIST_PRESENT
 const ERROR = { accessDenied: 5, sharing: 32, gone: [2, 3, 31, 55, 1167], pending: 997 }
 const WAIT_OK = 0
@@ -35,9 +36,9 @@ const guid = s => {
   return { a: parseInt(h.slice(0, 8), 16), b: parseInt(h.slice(8, 12), 16), c: parseInt(h.slice(12, 16), 16), d: h.slice(16).match(/../g).map(x => parseInt(x, 16)) }
 }
 
-/** 연결된 USB 프린터의 장치 경로. */
-export function printerPaths() {
-  const w = load(), g = guid(USBPRINT), size = [0]
+/** 연결된 장치의 경로. 기본은 USB 프린터만 찾는다. */
+export function printerPaths(kind = USBPRINT) {
+  const w = load(), g = guid(kind), size = [0]
   if (w.listSize(size, g, null, PRESENT) !== 0 || size[0] <= 1) return []
   const buf = Buffer.alloc(size[0] * 2)
   if (w.list(g, null, buf, size[0], PRESENT) !== 0) return []
@@ -49,7 +50,8 @@ export const matches = (path, product) => path.toLowerCase().includes(`vid_${VEN
 export async function openWindows() {
   const w = load(), paths = printerPaths()
   const path = paths.find(p => matches(p, PRODUCT))
-  if (!path) throw fail(paths.some(p => matches(p, EDITOR_LITE)) ? 'editorLite' : 'notConnected')
+  // Editor Lite 모드에서는 저장 장치로 잡혀 프린터 목록에 없으므로 USB 장치 전체에서 찾는다
+  if (!path) throw fail(printerPaths(USB_DEVICE).some(p => matches(p, EDITOR_LITE)) ? 'editorLite' : 'notConnected')
   const wrap = code => ERROR.gone.includes(code) ? fail('notConnected')
     : code === ERROR.accessDenied || code === ERROR.sharing ? fail('busy') : fail('usb', `USB 오류: Windows 오류 ${code}`)
   // 읽기·쓰기 권한, 공유 허용, 기존 장치 열기, 비동기(OVERLAPPED)
