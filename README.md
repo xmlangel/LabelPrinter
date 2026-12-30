@@ -10,7 +10,7 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. 맥과 Windows에
 
 ## 설치
 
-[릴리스](https://github.com/xmlangel/LabelPrinter/releases/latest)에서 받으세요. 앱을 지워도 저장한 라벨은 남습니다.
+[릴리스](https://github.com/xmlangel/LabelPrinter/releases/latest)에서 받으세요.
 
 **Windows (64비트)**: `LabelPrinter-Setup-<버전>.exe`를 실행합니다. 「PC 보호」 창이 뜨면 「추가 정보」 → 「실행」을 누르세요. 코드 서명을 안 해서 나오는 창입니다.
 
