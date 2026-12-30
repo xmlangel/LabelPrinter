@@ -18,6 +18,7 @@
   },
   "build": {
     "appId": "uk.xmlangel.ggulbam-label",
+    "icon": "src/icon.png",
     "files": [
       "src/**/*",
       "package.json"

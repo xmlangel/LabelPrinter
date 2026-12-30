@@ -9,6 +9,7 @@ import { Library } from './library.js'
 import { Saved } from './saved.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const icon = path.join(root, 'src/icon.png')
 const isCheck = process.argv.includes('--check-templates') && !app.isPackaged
 app.setPath('userData', path.join(app.getPath('appData'), 'ggulbam-label')) // 예전 이름. 저장한 라벨과 템플릿이 여기 있어 바꾸지 않는다
 if (!isCheck && !app.requestSingleInstanceLock()) app.exit()
@@ -41,6 +42,7 @@ const handle = (name, work) => ipcMain.handle(name, async (event, ...args) => {
 
 function openWindow(page, options = {}) {
   const w = new BrowserWindow({
+    icon,
     width: 1040, height: 720, minWidth: 860, minHeight: 560, title: 'Label Printer', ...options,
     webPreferences: { preload: path.join(root, 'src/main/preload.cjs'), sandbox: true, contextIsolation: true, backgroundThrottling: false }
   })
@@ -81,6 +83,7 @@ handle('savedTrash', name => shell.trashItem(saved.fileOf(name))) // 잘못 지�
 handle('openSavedFolder', async () => { await saved.list(); await shell.openPath(saved.dir) })
 
 app.whenReady().then(async () => {
+  if (!app.isPackaged) app.dock?.setIcon(icon)
   protocol.handle('app', serve)
   // 설치된 글꼴 목록만 허용한다
   session.defaultSession.setPermissionRequestHandler((_, permission, done) => done(permission === 'local-fonts'))
