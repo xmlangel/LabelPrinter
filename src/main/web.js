@@ -163,7 +163,8 @@ export class Web {
     const id = this.#idOf(req), isKicked = this.#kicked.has(id)
     if (!id || isKicked) return name !== '/' && name !== PAGE ? send(401, 'txt', '') : send(200, 'html', loginPage(isKicked ? '접속이 끊어졌습니다. 다시 쓰려면 번호를 넣으세요.' : ''))
     const client = this.#seen(id, req)
-    if (name === '/') { res.writeHead(302, { location: PAGE }); return res.end() }
+    if (name === PAGE && !isPost) { res.writeHead(302, { location: '/' }); return res.end() } // 전에 저장해 둔 긴 주소도 짧은 주소로 보낸다
+    if (name === '/' && !isPost) return this.#file(PAGE, send)
     if (isPost) return name.startsWith('/api/') ? this.#call(client, name.slice(5), url.searchParams, req, send) : send(404, 'txt', '')
     return this.#file(name, send)
   }
@@ -185,7 +186,7 @@ export class Web {
     }
     this.#wrong = 0
     const was = this.#idOf(req), id = was && !this.#kicked.has(was) ? was : crypto.randomBytes(12).toString('hex')
-    res.writeHead(302, { location: PAGE, 'set-cookie': `${COOKIE}=${this.#cookieOf(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${KEEP_DAYS * 86400}` })
+    res.writeHead(302, { location: '/', 'set-cookie': `${COOKIE}=${this.#cookieOf(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${KEEP_DAYS * 86400}` })
     res.end()
   }
 

@@ -5,7 +5,7 @@
 <title>Label Printer</title>
 <link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' blob: data:">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/src/ui/style.css">
 <script type="importmap">{ "imports": { "bwip-js": "/node_modules/bwip-js/dist/bwip-js.mjs", "roughjs": "/node_modules/roughjs/bundled/rough.esm.js" } }</script>
 <body>
 <aside>
@@ -84,6 +84,6 @@
   <p id="setNote" role="status"></p>
   <div class="ends"><button type="button" id="setClose">닫기</button><button id="setOk" class="main" disabled>저장</button></div></form></dialog>
 <dialog id="askBox" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><div class="ends"><button value="">취소</button><button id="askOk" class="main" value="ok"></button></div></form></dialog>
-<script type="module" src="app.js"></script>
+<script type="module" src="/src/ui/app.js"></script>
 </body>
 </html>

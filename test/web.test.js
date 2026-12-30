@@ -41,7 +41,9 @@ test('접속 번호가 없으면 화면도 기능도 주지 않는다', async t 
 
 test('번호를 넣으면 화면과 기능을 쓸 수 있다', async t => {
   const { ask, cookie, web } = await setup(t), headers = { cookie: await cookie() }
-  assert.match((await ask('/src/ui/index.html', { headers })).text, /app\.js/)
+  assert.match((await ask('/', { headers })).text, /app\.js/)
+  const old = await ask('/src/ui/index.html', { headers }); assert.deepEqual([old.status, old.headers.location], [302, '/'])
+  assert.equal((await ask(`/?code=${web.state().code}`)).headers.location, '/') // 주소창에 번호와 파일 경로가 남지 않는다
   assert.match((await ask('/src/ui/app.js', { headers })).headers['content-type'], /javascript/)
   assert.deepEqual(JSON.parse((await ask('/api/echo', { method: 'POST', headers, body: '["가",2]' })).text), { value: ['가', 2] })
   assert.equal(JSON.parse((await ask('/api/bad', { method: 'POST', headers })).text).error.code, 'empty')

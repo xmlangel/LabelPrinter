@@ -79,7 +79,8 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #output { display: grid; grid-template-columns: 1fr 88px; gap: 0 8px; padding: 16px; border-top: 1px solid var(--line) }
 .wide { grid-column: 1 / -1 }
 #output .check { margin-bottom: 4px }
-#cut { margin: 4px 0 12px }
+#cut { margin: 4px 0 12px } /* 저장·인쇄 버튼과 띄운다 */
+#heldHint[hidden] ~ #go { margin-top: 8px }
 #go { display: flex; gap: 8px }
 #save { width: 72px; height: var(--main); padding: 0 }
 #print { flex: 1 }
