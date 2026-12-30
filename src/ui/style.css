@@ -2,6 +2,7 @@
 :root {
   --bg: #eceff1; --panel: #fff; --line: #d3dade; --field: #87939a; --text: #1d2529; --sub: #5d6a71; --accent: #12615a; --accent-dark: #0e4f49;
   --hover: #f1f5f6; --press: #e4eaec; --off: #dde3e6; --off-text: #4a565c; --ok: #2e9e5b; --warn: #b26a00; --bad: #b3261e;
+  --tint: #e3eceb; --edge: #aeb9be; --lift: 0 1px 2px rgb(29 37 41 / .18); --sink: inset 0 1px 3px rgb(29 37 41 / .16);
   --small: 28px; --base: 36px; --main: 40px; --round: 5px; --card: 8px; color-scheme: light
 }
 * { box-sizing: border-box }
@@ -13,13 +14,28 @@ h2 { margin-bottom: 12px; font-size: 16px; line-height: 24px; font-weight: 600 }
 
 /* 컨트롤 */
 button, input, select, textarea { margin: 0; font: inherit; color: inherit }
-button { flex: none; height: var(--base); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); white-space: nowrap; transition: background-color .1s }
-button:hover { background: var(--hover) }
-button:active { background: var(--press) }
-button:disabled { background: none; color: #8b979c }
+/* 버튼: 볼록하게 떠 있고, 누르면 들어간다 */
+button { flex: none; height: var(--base); padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--round); background: linear-gradient(#fff, #e9eef0); box-shadow: var(--lift); font-weight: 600; white-space: nowrap; cursor: pointer }
+button:hover { background: linear-gradient(#fff, #dce5e7); border-color: var(--field) }
+button:active { background: var(--press); box-shadow: var(--sink) }
+button:disabled { background: none; border-color: var(--line); box-shadow: none; color: #6f7c82; cursor: default }
+/* 입력창: 흰 바탕이 안으로 들어가 있고, 쓰는 동안 테두리가 강조색이 된다 */
 input:not([type=checkbox], [type=range]), select, textarea, #text { display: block; width: 100%; height: var(--base); padding: 0 8px; border: 1px solid var(--field); border-radius: var(--round); background: var(--panel); color: var(--text) }
+input:not([type=checkbox], [type=range]), textarea, #text { box-shadow: var(--sink); cursor: text }
+input:not([type=checkbox], [type=range]):focus, textarea:focus, #text:focus { border-color: var(--accent); outline: 2px solid rgb(18 97 90 / .28); outline-offset: 0 }
+input:not([type=checkbox], [type=range])[type=search] { padding-left: 30px; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235d6a71' stroke-width='1.6'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='M9.5 9.5L13 13'/%3E%3C/svg%3E") no-repeat 9px center }
 textarea, #text { height: auto; min-height: var(--base); padding: 7px 8px; resize: vertical }
-select { appearance: none; padding-right: 26px; text-overflow: ellipsis; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%231d2529' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center }
+/* 선택 상자: 오른쪽에 화살표 칸이 있고, 펼친 목록도 같은 모양으로 그린다 */
+select, ::picker(select) { appearance: base-select }
+select { overflow: hidden; padding-right: 36px; line-height: 34px; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%2312615a' stroke-width='1.8'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center, linear-gradient(var(--field), var(--field)) no-repeat right 28px center / 1px 100%, linear-gradient(var(--tint), var(--tint)) no-repeat right / 28px 100%, var(--panel) }
+select:hover, select:open { border-color: var(--accent) }
+select::picker-icon { display: none }
+::picker(select) { min-width: anchor-size(width); max-height: 320px; margin: 4px 0; padding: 4px; border: 1px solid var(--edge); border-radius: var(--card); background: var(--panel); box-shadow: 0 8px 24px rgb(29 37 41 / .22); color: var(--text) }
+option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px 0 8px; border-radius: var(--round); line-height: 20px; white-space: nowrap; cursor: pointer }
+option:hover, option:focus { background: var(--tint); outline: 0 }
+option:checked { background: var(--accent); color: #fff; font-weight: 600 }
+option::checkmark { width: 14px }
 input[type=file] { padding: 3px }
 input[type=file]::file-selector-button { height: var(--small); margin-right: 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--hover); font: inherit; color: inherit }
 input[type=range] { display: block; width: 100%; height: 20px; accent-color: var(--accent) }
@@ -34,7 +50,7 @@ label output { float: right; color: var(--text) }
 /* 왼쪽: 내용과 인쇄 설정 */
 aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line) }
 #modes { flex: none; display: flex; padding: 8px 8px 0; border-bottom: 1px solid var(--line) }
-#modes button { flex: 1; height: 40px; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--sub) }
+#modes button { box-shadow: none; font-weight: 400; flex: 1; height: 40px; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--sub) }
 #modes button:hover { color: var(--text) }
 #modes button[aria-selected=true] { color: var(--accent); border-color: var(--accent); font-weight: 600 }
 #form { flex: 1; overflow: auto; padding: 16px }
@@ -49,16 +65,17 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #artList li { display: flex; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--line) }
 #artList canvas { flex: none; width: 28px; height: 28px; object-fit: contain }
 #artList span { flex: 1; min-width: 0; margin: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub) }
-#artList select { flex: none; width: 80px; height: var(--small) }
+#artList select { flex: none; width: 88px; height: var(--small); line-height: 26px }
 #artList button { width: var(--small); height: var(--small); padding: 0 }
 #artOff { height: var(--small) }
 #artSet { margin-top: 12px }
 #output { display: grid; grid-template-columns: 1fr 88px; gap: 0 8px; padding: 16px; border-top: 1px solid var(--line) }
 .wide { grid-column: 1 / -1 }
 #output .check { margin-bottom: 4px }
-#print { height: var(--main); border: 0; background: var(--accent); color: #fff; font-weight: 600 }
+#print { height: var(--main); border-color: var(--accent-dark); background: linear-gradient(#187a71, var(--accent)); color: #fff; font-weight: 600 }
 #print:hover { background: var(--accent-dark) }
-#print:disabled { background: var(--off); color: var(--off-text) }
+#print:active { background: var(--accent-dark) }
+#print:disabled { border-color: transparent; background: var(--off); color: var(--off-text) }
 
 /* 오른쪽: 미리보기와 목록 */
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 16px }
@@ -73,20 +90,20 @@ main.solo #stage { flex: 1; max-height: none }
 #view { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px }
 #view.off { visibility: hidden } /* 자리를 남겨 아래 목록이 밀리지 않게 한다 */
 #view button { min-width: var(--small); height: var(--small); padding: 0 8px }
-#view button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600 }
+#view button[aria-pressed=true] { border-color: var(--accent); background: #dcebe9; box-shadow: var(--sink); color: var(--accent) }
 #zoomNow { min-width: 48px; text-align: center; color: var(--sub) }
 #info, #error { min-height: 20px; margin-top: 8px; color: var(--sub); text-align: center }
 #error { min-height: 0; margin-top: 4px; color: var(--bad) }
 #error:empty { display: none }
 .gallery { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
-.filters { display: flex; gap: 8px; margin-bottom: 8px }
-.filters { flex-wrap: wrap }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px }
 .filters > select { flex: 1 1 96px; min-width: 0 }
 .filters > input { flex: 1.5 1 144px; min-width: 0 }
 .gallery .hint { margin-bottom: 8px }
-.grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); grid-auto-rows: 112px; gap: 8px; margin: 0 -2px; padding: 2px } /* 2px 는 선택 테두리 자리 */
-.grid button { display: flex; flex-direction: column; min-width: 0; height: auto; padding: 8px; border-radius: var(--card) }
-.grid button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
+.grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); grid-auto-rows: 112px; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--card); background: var(--panel) }
+.grid button { display: flex; flex-direction: column; min-width: 0; height: auto; padding: 8px; border-color: var(--line); background: var(--panel); box-shadow: none; font-weight: 400 }
+.grid button:hover { border-color: var(--accent); background: var(--hover) }
+.grid button[aria-pressed=true] { border-color: var(--accent); background: #edf5f4; box-shadow: 0 0 0 1px var(--accent) }
 .grid .pic { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; color: var(--sub) }
 .grid img, .grid canvas { max-width: 100%; max-height: 100%; outline: 1px solid var(--off) }
 .grid .name { width: 100%; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px }
@@ -97,12 +114,12 @@ main.solo #stage { flex: 1; max-height: none }
 /* 클립아트 */
 #clipHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
 #clipNow { color: var(--accent); font-size: 14px; font-weight: 600 }
-#clipBody { flex: 1; min-height: 0; display: flex; gap: 12px }
-#clipIndex { flex: none; width: 148px; overflow: auto }
-#clipIndex button { display: block; width: 100%; height: var(--small); padding: 0 8px; border: 0; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 12px }
-#clipIndex button:hover { background: var(--press) }
+#clipBody { flex: 1; min-height: 0; display: flex; gap: 8px }
+#clipIndex { flex: none; width: 156px; overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: var(--card); background: var(--panel) }
+#clipIndex button { display: block; width: 100%; height: var(--small); padding: 0 8px; border: 0; border-radius: var(--round); background: none; box-shadow: none; font-weight: 400; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 12px }
+#clipIndex button:hover { background: var(--tint) }
 #clipIndex button[aria-current=true] { background: var(--accent); color: #fff; font-weight: 600 }
-#clipGrid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-auto-rows: auto; align-content: start; margin-left: 0 }
+#clipGrid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-auto-rows: auto; align-content: start }
 #clipGrid button { height: 84px; padding: 4px }
 #clipGrid h3 { grid-column: 1 / -1; margin-top: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600 }
 #clipGrid h3:first-child { margin-top: 0 }

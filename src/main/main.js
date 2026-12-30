@@ -84,7 +84,7 @@ async function snapshot(w) {
   await wait(2500)
   const steps = JSON.parse(process.env.GGULBAM_STEPS ?? '[""]')
   for (const [i, code] of steps.entries()) {
-    if (code) console.log(JSON.stringify(await w.webContents.executeJavaScript(code).catch(e => String(e))))
+    if (code) console.log(JSON.stringify(await w.webContents.executeJavaScript(code, true).catch(e => String(e))))
     await wait(900)
     await fs.writeFile(process.env.GGULBAM_SNAPSHOT.replace('#', i), (await w.webContents.capturePage()).toPNG())
   }
