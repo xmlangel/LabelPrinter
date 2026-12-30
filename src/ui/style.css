@@ -41,6 +41,8 @@ input[type=checkbox] { flex: none; width: 16px; height: 16px; accent-color: var(
 label { display: block; margin-bottom: 12px; color: var(--sub) }
 label > input:not([type=checkbox], [type=range]), label > select, label > textarea { margin-top: 4px }
 label output { float: right; color: var(--text) }
+.line { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; white-space: nowrap }
+.line > select { flex: 1; margin: 0 }
 .check { display: flex; align-items: center; gap: 8px; color: var(--text) }
 .cap { color: var(--sub) }
 .hint { margin-bottom: 12px; color: var(--sub); font-size: 12px; line-height: 18px }
@@ -56,11 +58,11 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #tplMargin { padding-top: 12px; border-top: 1px solid var(--line) }
 #text { min-height: 96px; max-height: 220px; overflow: auto; margin: 4px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text }
 #text.blank::before { content: attr(data-hint); float: left; height: 0; color: var(--sub); pointer-events: none }
+#text img.now { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px } /* 내용을 고치고 있는 QR, 바코드 */
 #text img { height: 20px; margin: 0 2px; vertical-align: middle }
 #artBox { margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--card) }
-#artAdd { display: flex; align-items: center; gap: 4px; margin-bottom: 8px }
-#artAdd span { flex: 1 }
-#artAdd button { height: var(--small); padding: 0 10px }
+#artAdd { display: flex; gap: 8px; margin-bottom: 8px }
+#artAdd button { flex: 1; padding: 0 }
 #artHint { color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all }
 #artList { list-style: none }
 #artList:not(:empty) { margin-top: 8px }
@@ -95,7 +97,7 @@ header { display: flex; align-items: center; gap: 8px }
 #view button[aria-pressed=true] { border-color: var(--accent); background: #dcebe9; box-shadow: var(--sink); color: var(--accent) }
 #zoomNow { min-width: 48px; text-align: center; color: var(--sub) }
 #info, #error { min-height: 20px; margin-top: 8px; color: var(--sub); text-align: center }
-#error { min-height: 0; margin-top: 4px; color: var(--bad) }
+#error { word-break: keep-all; min-height: 0; margin-top: 4px; color: var(--bad) }
 #error:empty { display: none }
 .gallery { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line) }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px }

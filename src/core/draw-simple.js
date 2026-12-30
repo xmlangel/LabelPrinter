@@ -5,14 +5,14 @@ import { fail } from './errors.js'
 import { DPI } from './tape.js'
 
 export const DEFAULT_STYLE = { font: '', isBold: true, scale: 1, align: 'center', marginMM: 2, artScale: 1 }
-export const CLIP = '\uFFFC' // 글자 사이에 넣은 그림의 자리. 차례대로 inline 의 그림이 들어간다
+export const CLIP = '\uFFFC' // 글자 사이에 넣은 그림, 바코드, QR 의 자리. 차례대로 inline 의 것이 들어간다
 const GAP = 0.12, SAMPLE = '힣꿇Ågj|' // 줄마다 크기가 달라지지 않도록 기준 글자로 높이를 잰다
 export const dots = mm => Math.round((mm / 25.4) * DPI)
 
 /** 그림, 바코드, QR 은 글자 왼쪽이나 오른쪽에 놓고, 글자가 없으면 그것만 차례대로 놓는다. */
 export function drawSimple({ text, inline, arts = [] }, style, tape) {
   // arts: { type: 'barcode' | 'qr', text, side } 또는 { image, isPhoto, side }
-  const pieces = arts.filter(a => a.image || a.text.trim()).map(a => ({ side: a.side, ...PIECE[a.type ?? 'art'](a, style, tape) }))
+  const pieces = arts.filter(a => a.image || a.text.trim()).map(a => ({ side: a.side, ...PIECE[a.type ?? 'art'](a, style, tape.dots) }))
   const t = !pieces.length || text.trim() ? textBlock(text, style, tape.dots, inline) : null
   const on = side => pieces.filter(p => p.side === side || p.side === 'both')
   const row = t ? [...on('left'), t, ...on('right')] : pieces
@@ -23,36 +23,37 @@ export function drawSimple({ text, inline, arts = [] }, style, tape) {
     at.push(x); x += p.width
   })
   const ctx = newCanvas(x + Math.max(margin, row.at(-1).edge ?? 0), tape.dots)
-  row.forEach((p, i) => p.draw(ctx, at[i]))
+  row.forEach((p, i) => p.draw(ctx, at[i], 0))
   return { ...toBitmap(ctx), isTiny: t?.isTiny }
 }
 
+// 높이 height 안에 그릴 것. quiet 는 옆에 비워 둘 폭, edge 는 라벨 끝에 비워 둘 폭이다
 const PIECE = {
-  art(a, style, tape) {
-    const h = Math.round(tape.dots * style.artScale), y = Math.round((tape.dots - h) / 2), w = Math.max(1, Math.round((a.image.width * h) / a.image.height))
-    return { width: w, draw: (c, x) => drawArt(c, a, x, y, w, h) }
+  art(a, style, height) {
+    const h = Math.round(height * style.artScale), dy = Math.round((height - h) / 2), w = Math.max(1, Math.round((a.image.width * h) / a.image.height))
+    return { width: w, draw: (c, x, y) => drawArt(c, a, x, y + dy, w, h) }
   },
-  barcode({ text }, style, tape) {
+  barcode({ text }, style, height) {
     const code = encode('CODE128', text), m = 2 // 막대 하나 0.28mm
-    const th = tape.dots >= 50 ? Math.floor(tape.dots / 4) : 0 // 좁은 테이프에는 막대만 넣는다
+    const th = height >= 50 ? Math.floor(height / 4) : 0 // 낮은 자리에는 막대만 넣는다
     const t = th ? textBlock(text.trim(), { ...style, scale: 1, align: 'center' }, th) : null
     const bars = code.width * m, width = Math.max(bars, t?.width ?? 0)
     return {
       width, edge: 10 * m, quiet: 10 * m, // 규격의 좌우 여백 10모듈
-      draw(ctx, left) {
+      draw(ctx, left, y) {
         let x = left + Math.floor((width - bars) / 2)
-        code.bars.forEach((n, i) => { if (i % 2 === 0) ctx.fillRect(x, 0, n * m, tape.dots - th); x += n * m })
-        t?.draw(ctx, left + Math.floor((width - t.width) / 2), tape.dots - th)
+        code.bars.forEach((n, i) => { if (i % 2 === 0) ctx.fillRect(x, y, n * m, height - th); x += n * m })
+        t?.draw(ctx, left + Math.floor((width - t.width) / 2), y + height - th)
       }
     }
   },
-  qr({ text }, style, tape) {
-    const code = encode('QRCODE', text), m = Math.floor(tape.dots / code.rows)
-    if (m < 2) throw fail('barcode', `QR 내용이 길어 ${tape.name} 테이프에 넣을 수 없습니다. 줄이거나 넓은 테이프를 쓰세요.`)
-    const y0 = Math.floor((tape.dots - m * code.rows) / 2)
+  qr({ text }, style, height) {
+    const code = encode('QRCODE', text), m = Math.floor(height / code.rows)
+    if (m < 2) throw fail('barcode', 'QR 이 들어갈 자리가 작습니다. 글자 줄 수나 QR 내용을 줄이거나, 자리를 왼쪽·오른쪽으로 바꾸세요.')
+    const dy = Math.floor((height - m * code.rows) / 2)
     return {
       width: m * code.cols, quiet: 4 * m,
-      draw(ctx, x) { code.cells.forEach((v, i) => { if (v) ctx.fillRect(x + (i % code.cols) * m, y0 + Math.floor(i / code.cols) * m, m, m) }) }
+      draw(ctx, x, y) { code.cells.forEach((v, i) => { if (v) ctx.fillRect(x + (i % code.cols) * m, y + dy + Math.floor(i / code.cols) * m, m, m) }) }
     }
   }
 }
@@ -86,6 +87,7 @@ function textBlock(raw, style, height, inline = []) {
   const split = s => s.split(new RegExp(`(${CLIP})`)).filter(Boolean).map(t => {
     if (t !== CLIP) return { t, width: ctx.measureText(t).width }
     const art = inline[used++]
+    if (art?.type) { const code = PIECE[art.type](art, style, Math.floor(full)); return { code, width: code.width + 2 * code.quiet } }
     return art ? { art, width: (art.image.width * h) / art.image.height + 2 * pad } : { t: '', width: 0 }
   })
   const parts = rows.map(s => s.includes(CLIP) ? split(s) : null)
@@ -101,6 +103,11 @@ function textBlock(raw, style, height, inline = []) {
         if (!parts[i]) return fillLetters(target, rows[i], at, base)
         for (const p of parts[i]) {
           if (p.art) drawArt(target, p.art, at + pad, base - (ref.a * size) / 100 + (full - h) / 2, p.width - 2 * pad, h)
+          else if (p.code) {
+            target.save() // 바코드 아래 글자가 글꼴을 바꾼다
+            p.code.draw(target, Math.round(at + p.code.quiet), Math.round(base - (ref.a * size) / 100))
+            target.restore()
+          }
           else fillLetters(target, p.t, at, base)
           at += p.width
         }

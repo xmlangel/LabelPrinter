@@ -40,7 +40,7 @@ function makeLabel() {
     return $('ownMargin').checked ? withSideMargin(drawn, dots(Number($('tplSide').value))) : drawn
   }
   const typed = readText()
-  if (!typed.text.trim() && !arts.some(a => a.image || a.text.trim())) return null
+  if (!typed.text.trim() && !arts.some(isReady)) return null
   const style = { ...DEFAULT_STYLE, font: $('font').value, isBold: $('bold').checked, scale: $('scale').value / 100, align: $('align').value, marginMM: Number($('margin').value), artScale: $('artScale').value / 100 }
   return drawSimple({ ...typed, arts }, style, tape())
 }
@@ -48,7 +48,9 @@ function makeLabel() {
 function redraw() {
   const hasPicture = Boolean($('text').querySelector('img'))
   $('text').classList.toggle('blank', !hasPicture && ['', '\n'].includes(readText().text))
-  $('artSet').hidden = !arts.length && !hasPicture; $('artScaleBox').hidden = !hasPicture && !arts.some(a => a.image)
+  $('artSet').hidden = !arts.length && !hasPicture; $('artScaleBox').hidden = ![...arts, ...[...$('text').querySelectorAll('img')].map(e => inlineArts.get(e.dataset.art))].some(a => a?.image)
+  const now = listKey()
+  if (now !== shownKey) showList()
   $('scaleOut').value = `${$('scale').value}%`; $('artScaleOut').value = `${$('artScale').value}%`; $('marginOut').value = `${$('margin').value}mm`
   $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
@@ -299,13 +301,13 @@ function addClips() {
   }))
 }
 
-const SIDES = { left: '왼쪽', right: '오른쪽', both: '양쪽' }
+const SIDES = { inline: '커서', left: '왼쪽', right: '오른쪽', both: '양쪽' }
 let adding = Promise.resolve() // 빠르게 여러 개를 눌러도 누른 차례대로 넣는다
 
-function addArt(open, info, place) {
+function addArt(open, info) {
   adding = adding.then(async () => {
     message = ''
-    const side = place ?? $('artPlace').value
+    const side = $('artPlace').value
     try {
       const art = { ...info, side, image: await trimmed(await open()) }
       if (side === 'inline') insertArt(art); else setArts([...arts, art])
@@ -323,8 +325,7 @@ document.addEventListener('selectionchange', () => {
 
 /** 글자 칸의 커서 자리에 그림을 넣고, 커서를 그 뒤로 옮긴다. */
 function insertArt(art) {
-  const box = $('text'), pic = document.createElement('canvas'), id = String(inlineArts.size)
-  pic.width = art.image.width; pic.height = art.image.height; pic.getContext('2d').drawImage(art.image, 0, 0)
+  const box = $('text'), pic = art.image ? picture(art.image) : badge(art.name), id = String(inlineArts.size)
   const img = Object.assign(new Image(), { src: pic.toDataURL(), alt: art.name, title: art.name })
   img.dataset.art = id; inlineArts.set(id, art)
   const range = caret && box.contains(caret.commonAncestorContainer) ? caret : document.createRange()
@@ -332,6 +333,7 @@ function insertArt(art) {
   box.focus()
   const s = getSelection(); s.removeAllRanges(); s.addRange(range)
   document.execCommand('insertHTML', false, img.outerHTML) // 실행 취소가 되도록 편집 명령으로 넣는다
+  caret = s.getRangeAt(0).cloneRange() // 바로 내용 칸으로 옮겨 가도 다음 것은 이 뒤에 들어간다
   redraw()
 }
 
@@ -349,7 +351,7 @@ function readText() {
   const read = node => [...node.childNodes].map(n => {
     if (n.nodeType === Node.TEXT_NODE) return n.data.replaceAll(CLIP, '').replaceAll('\u00a0', ' ')
     if (n.nodeName === 'BR') return node !== $('text') && !n.nextSibling ? '' : '\n' // 빈 줄의 <br> 은 줄 상자가 이미 센다
-    if (n.nodeName === 'IMG') { const art = inlineArts.get(n.dataset.art); if (art) inline.push(art); return art ? CLIP : '' }
+    if (n.nodeName === 'IMG') { const art = inlineArts.get(n.dataset.art); if (!art || !isReady(art)) return ''; inline.push(art); return CLIP }
     return `\n${read(n)}`
   }).join('')
   return { text: read($('text')), inline }
@@ -361,50 +363,90 @@ function picture(image) {
   return c
 }
 
-/** 글자 옆 QR 과 바코드의 내용. 목록을 다시 만들지 않아야 쓰는 동안 커서가 남는다. */
-function codeInput(a, i) {
+/** 글자 칸에서 QR 과 바코드를 나타내는 표시. */
+function badge(name) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), font = '600 36px system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'
+  x.font = font; c.width = Math.ceil(x.measureText(name).width) + 32; c.height = 60
+  x.fillStyle = '#e3eceb'; x.strokeStyle = '#12615a'; x.lineWidth = 3
+  x.beginPath(); x.roundRect(2, 2, c.width - 4, 56, 10); x.fill(); x.stroke()
+  x.fillStyle = '#12615a'; x.font = font; x.textBaseline = 'middle'; x.fillText(name, 16, 32)
+  return c
+}
+
+/** 내용이 비어 있는 QR 과 바코드는 아직 그리지 않는다. */
+const isReady = a => Boolean(a.image || a.text.trim())
+/** 글자 칸에 있는 QR 과 바코드. 지우거나 실행 취소하면 바뀌므로 그때그때 읽는다. */
+const inlineCodes = () => [...$('text').querySelectorAll('img')].filter(e => inlineArts.get(e.dataset.art)?.type)
+const listKey = () => inlineCodes().map(e => e.dataset.art).join()
+let shownKey = ''
+
+function setArts(next) { arts = next; showList(); redraw() }
+
+/** 넣은 것의 목록. 커서 자리에 넣은 QR 과 바코드가 먼저 나오고, 글자 옆에 넣은 것이 이어진다. */
+function showList() {
+  shownKey = listKey()
+  $('artList').replaceChildren(
+    ...inlineCodes().map(img => {
+      const a = inlineArts.get(img.dataset.art), remove = () => { img.remove(); redraw() }
+      const row = artRow(a, 'inline', to => { img.remove(); setArts([...arts, { ...a, side: to }]) }, [listButton(a, '×', '빼기', remove)])
+      row.append(codeInput(a, text => inlineArts.set(img.dataset.art, { ...inlineArts.get(img.dataset.art), text }), img))
+      row.dataset.art = img.dataset.art
+      return row
+    }),
+    ...arts.map((a, i) => {
+      const without = () => arts.filter((_, k) => k !== i)
+      const up = listButton(a, '↑', '앞으로 옮기기', () => setArts([...arts.slice(0, i - 1), arts[i], arts[i - 1], ...arts.slice(i + 1)]))
+      up.disabled = i === 0
+      const move = to => { const x = arts[i]; if (to !== 'inline') return setArts(arts.map((y, k) => k === i ? { ...y, side: to } : y)); setArts(without()); insertArt(x) }
+      const row = artRow(a, a.side, move, [up, listButton(a, '×', '빼기', () => setArts(without()))])
+      if (!a.image) row.append(codeInput(a, text => { arts = arts.map((x, k) => k === i ? { ...x, text } : x) }))
+      return row
+    }))
+}
+
+function artRow(a, side, move, buttons) {
+  const row = document.createElement('li'), name = document.createElement('span'), at = document.createElement('select')
+  name.textContent = name.title = a.name
+  at.setAttribute('aria-label', `${a.name} 자리`)
+  at.append(...Object.entries(SIDES).map(([k, v]) => option(k, v))); at.value = side
+  at.onchange = () => move(at.value)
+  row.append(a.image ? picture(a.image) : '', name, at, ...buttons)
+  return row
+}
+
+function listButton(a, text, label, onclick) {
+  const b = Object.assign(document.createElement('button'), { textContent: text, title: label, onclick })
+  b.setAttribute('aria-label', `${a.name} ${label}`)
+  return b
+}
+
+/** QR 과 바코드의 내용. 쓰는 동안에는 목록을 다시 만들지 않아야 커서가 남는다. */
+function codeInput(a, save, img) {
   const box = Object.assign(document.createElement(a.type === 'qr' ? 'textarea' : 'input'), { rows: 1, value: a.text, placeholder: a.type === 'qr' ? 'QR 내용 (글자·주소)' : '바코드 내용 (영문·숫자·기호)' })
   box.setAttribute('aria-label', `${a.name} 내용`)
-  box.oninput = () => { arts = arts.map((x, k) => k === i ? { ...x, text: box.value } : x); message = ''; redraw() }
+  box.oninput = () => { save(box.value); message = ''; redraw() }
+  box.onfocus = () => img?.classList.add('now'); box.onblur = () => img?.classList.remove('now')
   return box
 }
 
-/** 글자 옆 자리. 「커서 자리」를 골라 두었으면 오른쪽에 넣는다. */
-const besideText = () => $('artPlace').value === 'inline' ? 'right' : $('artPlace').value
-
 function addCode(type, name) {
-  setArts([...arts, { type, name, text: '', side: besideText() }])
-  $('artList').lastElementChild.querySelector('input, textarea').focus()
+  const side = $('artPlace').value, code = { type, name, text: '', side }
+  message = ''
+  if (side !== 'inline') { setArts([...arts, code]); return $('artList').lastElementChild.querySelector('input, textarea').focus() }
+  insertArt(code)
+  editCode(String(inlineArts.size - 1))
 }
+const editCode = id => $('artList').querySelector(`[data-art="${id}"]`)?.querySelector('input, textarea').focus()
 $('addQR').onclick = () => addCode('qr', 'QR')
 $('addBarcode').onclick = () => addCode('barcode', '바코드')
-
-function setArts(next) {
-  arts = next
-  $('artList').replaceChildren(...arts.map((a, i) => {
-    const row = document.createElement('li'), name = document.createElement('span'), side = document.createElement('select')
-    name.textContent = name.title = a.name
-    side.setAttribute('aria-label', `${a.name} 자리`)
-    side.append(...Object.entries(SIDES).map(([k, v]) => option(k, v))); side.value = a.side
-    side.onchange = () => setArts(arts.map((x, k) => k === i ? { ...x, side: side.value } : x))
-    const button = (text, label, onclick) => { const b = Object.assign(document.createElement('button'), { textContent: text, title: label, onclick }); b.setAttribute('aria-label', `${a.name} ${label}`); return b }
-    const up = button('↑', '앞으로 옮기기', () => setArts([...arts.slice(0, i - 1), arts[i], arts[i - 1], ...arts.slice(i + 1)]))
-    up.disabled = i === 0
-    row.append(a.image ? picture(a.image) : '', name, side, up, button('×', '빼기', () => setArts(arts.filter((_, k) => k !== i))))
-    if (!a.image) row.append(codeInput(a, i))
-    return row
-  }))
-  redraw()
-}
+$('text').addEventListener('click', e => { if (e.target.dataset.art) editCode(e.target.dataset.art) }) // 표시를 누르면 그 내용을 고친다
 
 $('artOff').onclick = () => { $('text').querySelectorAll('img').forEach(e => e.remove()); setArts([]) }
-let imagePlace // 이미지를 넣을 자리. 비어 있으면 목록 위에서 고른 자리를 따른다
-$('artFile').onclick = () => { imagePlace = undefined; $('artInput').click() }
-$('addImage').onclick = () => { imagePlace = besideText(); $('artInput').click() }
+$('addImage').onclick = () => $('artInput').click()
 $('artInput').onchange = async () => {
   const files = [...$('artInput').files]
   $('artInput').value = '' // 같은 파일을 다시 골라도 바뀐 것으로 본다
-  for (const file of files) addArt(() => createImageBitmap(file).catch(() => { throw new Error(`열 수 없는 이미지입니다: ${file.name}`) }), { name: file.name, isPhoto: true }, imagePlace)
+  for (const file of files) addArt(() => createImageBitmap(file).catch(() => { throw new Error(`열 수 없는 이미지입니다: ${file.name}`) }), { name: file.name, isPhoto: true })
 }
 
 // 프린터
