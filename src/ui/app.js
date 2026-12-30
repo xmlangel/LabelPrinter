@@ -709,7 +709,7 @@ function updatePrint() {
 }
 
 $('print').onclick = async () => {
-  isPrinting = true; message = notice = ''; updatePrint()
+  isPrinting = true; message = notice = ''; $('error').textContent = ''; updatePrint()
   const work = api.print(label, tape().mm, { isPrecut: $('precut').checked, copies: Number($('copies').value), title: titleOf() })
   setTimeout(readJobs, 100) // 앞에 기다리는 것이 있으면 바로 차례를 보여 준다
   try { await work } catch (e) { message = e.message }
