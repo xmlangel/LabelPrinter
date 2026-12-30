@@ -13,17 +13,23 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. Mac과 Windows에
 
 ## 주요 기능
 
-- **라벨 만들기:** 글자 사이에 QR, 바코드 14종, 이미지, 클립아트 3,937개, 테두리 115개를 넣습니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/라벨-만들기)
-- **템플릿:** 36개가 들어 있고, P-touch에서 만든 `.lbx` 파일도 엽니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/템플릿-쓰기) · [목록](https://github.com/xmlangel/LabelPrinter/wiki/템플릿-목록)
-- **저장과 인쇄:** 만든 라벨을 저장해 두고 다시 엽니다. 한 번에 20장까지 인쇄합니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/저장과-인쇄)
-- **빈 테이프 아끼기:** 마지막 라벨을 프린터 안에 두었다가 다음 라벨을 인쇄할 때 내보냅니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/저장과-인쇄#빈-테이프-아끼기)
-- **웹 접속:** 같은 와이파이의 휴대폰이나 다른 PC에서 브라우저로 인쇄합니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속)
-- **프린터 설정:** 테이프 폭과 색을 자동으로 읽고, 자동 꺼짐 시간을 바꿉니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/설치와-연결#프린터-전원-설정)
-- **안내와 알림 창:** 라벨이 너무 짧거나 글자가 작으면 인쇄 전에 알려 주고, 인쇄에 실패하면 알림 창을 띄웁니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/문제-해결)
+### 휴대폰과 다른 PC에서 웹으로 인쇄
 
-웹 접속은 처음부터 켜져 있고 접속 번호는 `123456`입니다. 집이 아니면 앱에서 [번호를 바꾸세요](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속#접속-번호-바꾸기).
+PT-P700은 USB로만 연결하는 프린터라 휴대폰에서 바로 인쇄할 수 없습니다. 프린터를 연결한 컴퓨터에서 이 앱을 켜 두면, 같은 와이파이에 있는 휴대폰이나 다른 PC의 브라우저로 접속해 라벨을 만들고 인쇄할 수 있습니다.
+
+<img src="docs/images/manual/web.png" alt="주소, QR, 접속 번호가 있는 웹 접속 창" height="380"> <img src="docs/images/phone.png" alt="휴대폰 브라우저에서 회의실 A 라벨을 만드는 화면" height="380">
+
+휴대폰은 앱에 나온 QR을 찍으면 접속됩니다. PC는 주소를 열고 접속 번호를 입력합니다. 처음 번호는 `123456`이니, 집이 아니면 [번호를 바꾸세요](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속#접속-번호-바꾸기). [자세히](https://github.com/xmlangel/LabelPrinter/wiki/웹-접속)
+
+### 라벨 만들기
+
+글자 사이에 QR, 바코드 14종, 이미지, 클립아트 3,937개, 테두리 115개를 넣습니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/라벨-만들기)
 
 <img src="docs/images/label-qr.png" alt="QR과 두 줄 글자가 있는 라벨" height="100"> <img src="docs/images/label-barcode.png" alt="창고 A-12 글자와 바코드가 있는 라벨" height="100">
+
+### 템플릿
+
+템플릿 36개가 들어 있고, P-touch에서 만든 `.lbx` 파일도 엽니다. [자세히](https://github.com/xmlangel/LabelPrinter/wiki/템플릿-쓰기) · [목록](https://github.com/xmlangel/LabelPrinter/wiki/템플릿-목록)
 
 ## 설치
 
@@ -49,4 +55,4 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. Mac과 Windows에
 
 Brother와 관계없는 개인 프로젝트입니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
 
-최종 갱신: 2026-12-31 07:38 KST
+최종 갱신: 2026-12-31 07:42 KST
