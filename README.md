@@ -181,7 +181,7 @@ P-touch 내장 클립아트를 사용한 파일은 클립아트가 공백으로 
 
 새 라벨에 넣을 때는 2번과 3번 대신 「라벨 만들기」 탭에서 「이미지」를 누르고 PNG 파일을 고르면 됩니다.
 
-## 가져다 쓴 것
+## 출처
 
 앱의 출발점은 [RolandWarburton/ptouch-print](https://github.com/RolandWarburton/ptouch-print)(GPL-3.0)입니다. PT-P700에 보내는 인쇄 명령을 이 코드에서 보고 JavaScript로 다시 짰습니다. 이름이 같은 [Dominic Radermacher의 ptouch-print](https://git.familie-radermacher.ch/linux/ptouch-print.git)와 [Brother 래스터 명령 문서](https://download.brother.com/welcome/docp000771/cv_ptp700_jpn_raster_101.pdf)는 테이프 색과 상태값, 오류 코드를 맞춰 볼 때 참고했습니다.
 
@@ -199,4 +199,4 @@ P-touch 내장 클립아트를 사용한 파일은 클립아트가 공백으로 
 
 Brother와 관계없는 개인 프로젝트입니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
 
-최종 갱신: 2026-12-31 04:14 KST
+최종 갱신: 2026-12-31 04:18 KST
