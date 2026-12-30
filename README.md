@@ -165,7 +165,21 @@ Brother PT-P700으로 라벨을 만들고 뽑는 앱입니다. Mac과 Windows에
 
 L-Boxx와 i-Boxx용 2개는 [rebma-io/brother-label-templates](https://github.com/rebma-io/brother-label-templates)([CC0 1.0](assets/templates/rebma-io-LICENSE.txt))에서 가져왔고 나머지는 직접 만들었습니다.
 
-가지고 있는 `.lbx` 파일은 「파일 추가」로 넣습니다. P-touch 내장 클립아트나 테두리를 쓴 파일이라면 그 자리는 비어 보입니다. Brother 저작물이라 앱에 넣지 않았습니다. 50cm가 넘는 라벨은 미리보기만 되고 인쇄는 안 됩니다.
+가지고 있는 `.lbx` 파일은 「파일 추가」로 넣습니다. 50cm가 넘는 라벨은 미리보기만 되고 인쇄는 안 됩니다.
+
+### 클립아트 넣기
+
+「라벨 만들기」 탭의 글자 칸에서 넣을 곳을 누르고 오른쪽 목록에서 클립아트를 누르면 들어갑니다.
+
+### P-touch 클립아트 넣기
+
+P-touch 내장 클립아트를 사용한 파일은 클립아트가 공백으로 표시됩니다. Brother 저작물이라 앱에 넣지 않았기 때문입니다. 테두리도 마찬가지입니다. 아래 방법으로 P-touch에 있는 클립아트를 그림 파일로 바꿔 넣어야 합니다.
+
+1. P-touch Editor에서 클립아트를 크게 띄우고 화면을 캡처해 PNG로 저장합니다. 맥은 ⌘⇧4, Windows는 Win+Shift+S를 누릅니다.
+2. P-touch Editor에서 `.lbx` 파일을 열어 클립아트를 지우고, 그 위치에 저장한 PNG 그림을 넣은 뒤 다시 저장합니다.
+3. 앱의 「템플릿」 탭에서 「파일 추가」를 눌러 저장한 `.lbx` 파일을 고릅니다.
+
+새 라벨에 넣을 때는 2번과 3번 대신 「라벨 만들기」 탭에서 「이미지」를 누르고 PNG 파일을 고르면 됩니다.
 
 ## 가져다 쓴 것
 
@@ -185,4 +199,4 @@ L-Boxx와 i-Boxx용 2개는 [rebma-io/brother-label-templates](https://github.co
 
 Brother와 관계없는 개인 프로젝트입니다. Brother와 P-touch는 Brother Industries, Ltd.의 상표입니다.
 
-최종 갱신: 2026-12-31 04:06 KST
+최종 갱신: 2026-12-31 04:14 KST
