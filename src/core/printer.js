@@ -1,5 +1,5 @@
 import { fail } from './errors.js'
-import { CUT, rasterJob, STATUS_REQUEST } from './raster.js'
+import { cutJob, rasterJob, STATUS_REQUEST } from './raster.js'
 import { BEGIN, checkSettings, GET, SET, STORE, valueOf } from './settings.js'
 import { KIND, parseStatus, STATUS_LENGTH } from './status.js'
 import { DPI, findTape, MAX_DOTS } from './tape.js'
@@ -14,7 +14,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 export class Printer {
   #open; #statusMs; #printMs; #cutMs; #queue = Promise.resolve(); #heldMM; #onHeld
 
-  constructor(open, { statusMs = 3000, printMs = 30000, cutMs = 6000, heldMM = null, onHeld = () => {} } = {}) { this.#heldMM = heldMM; this.#onHeld = onHeld; this.#open = open; this.#cutMs = cutMs; this.#statusMs = statusMs; this.#printMs = printMs }
+  constructor(open, { statusMs = 3000, printMs = 30000, cutMs = 10000, heldMM = null, onHeld = () => {} } = {}) { this.#heldMM = heldMM; this.#onHeld = onHeld; this.#open = open; this.#cutMs = cutMs; this.#statusMs = statusMs; this.#printMs = printMs }
 
   status() {
     return this.#exclusive(async t => {
@@ -63,7 +63,9 @@ export class Printer {
     return this.#exclusive(async t => {
       const st = await this.#query(t)
       if (st.hasError) throw fail('printer', `프린터 오류: ${st.errors.join(', ')}`)
-      try { await t.write(CUT); await this.#waitForPrint(t, true, this.#cutMs) } catch (e) {
+      const tape = findTape(st.tapeMM)
+      if (!tape) throw fail('unsupportedTape', '테이프가 없습니다.')
+      try { await t.write(cutJob(tape, st.mediaType)); await this.#waitForPrint(t, true, this.#cutMs) } catch (e) {
         throw e.code === 'printer' ? e : fail('uncut', '프린터가 답하지 않았습니다. 라벨이 나왔는지 확인하고, 안 나왔으면 프린터의 자르기(Feed & Cut) 버튼을 누르세요.')
       }
       this.#hold(null)

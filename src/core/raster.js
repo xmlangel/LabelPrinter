@@ -3,9 +3,6 @@ import { HEAD_PINS } from './tape.js'
 // PT-P700 래스터 명령. 원본 ptouch-print 에서 실제 인쇄로 확인한 최소 명령만 보낸다.
 export const STATUS_REQUEST = Uint8Array.from([...new Array(100).fill(0), 0x1b, 0x40, 0x1b, 0x69, 0x53])
 
-/** 새로 찍지 않고 안에 남은 라벨을 내보내 자른다. 한 장을 찍고 끝낼 때의 명령에서 그림만 뺀 것이다. 문서에는 자르기만 하는 명령이 없다. */
-export const CUT = Uint8Array.from([0x1b, 0x69, 0x61, 0x01, 0x1b, 0x69, 0x4d, 0, 0x1b, 0x69, 0x4b, 0x08, 0x1a])
-
 /**
  * 한 장의 명령. 여러 장이면 장마다 만들어 차례로 보낸다.
  * isPrecut: 첫 장 앞쪽 빈 테이프를 먼저 잘라 낸다. 끄면 약 24mm 가 라벨 앞에 붙어 나온다.
@@ -32,3 +29,10 @@ export function rasterJob(image, tape, mediaType, { isPrecut = true, page = 0, i
   out.push(isLast && !isHeld ? 0x1a : 0x0c) // 0x1a 인쇄 후 배출, 0x0c 다음 장이 이어짐
   return Uint8Array.from(out)
 }
+
+const BLANK_DOTS = 8 // 약 1mm
+/**
+ * 안에 남은 라벨을 내보내 자른다. 문서에 자르기만 하는 명령이 없고, 그림 없이 내보내기(0x1a)만 보내면 PT-P700 이 받지 않는다(2026-12-31 실물).
+ * 그래서 빈 라벨을 짧게 이어 찍고 끝을 자른다. 앞을 자르면 빈 조각이 따로 나오므로 남은 라벨 끝에 붙여 내보낸다.
+ */
+export const cutJob = (tape, mediaType) => rasterJob({ width: BLANK_DOTS, height: tape.dots, black: new Uint8Array(BLANK_DOTS * tape.dots) }, tape, mediaType, { isPrecut: false })

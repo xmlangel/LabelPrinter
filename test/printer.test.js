@@ -109,11 +109,11 @@ test('마지막 라벨을 남기면 다음 인쇄가 앞을 잘라 내보낸다'
   assert.deepEqual([...jobs[2]], [...rasterJob(label(), t18, 1)]) // 남은 라벨을 내보내는 작업은 실물로 확인된 명령과 같다
 })
 
-test('남은 라벨을 꺼내면 그림 없이 내보내기만 하고, 답이 없으면 확인하라고 알린다', async () => {
+test('남은 라벨을 꺼내면 빈 라벨을 짧게 이어 찍고 끝만 자르며, 답이 없으면 확인하라고 알린다', async () => {
   const run = async replies => { const ts = [fake([reply(), ...done()]), fake(replies)], all = [...ts], p = new Printer(async () => ts.shift(), { statusMs: 200, printMs: 300, cutMs: 300 }); await p.print(label(), t18, { isHeld: true }); return { p, t: all[1] } }
   const a = await run([reply(), ...done()])
   assert.equal(a.p.hasHeld, true); await a.p.cut(); assert.equal(a.p.hasHeld, false)
-  assert.deepEqual([...a.t.written[1]], [0x1b, 0x69, 0x61, 1, 0x1b, 0x69, 0x4d, 0, 0x1b, 0x69, 0x4b, 8, 0x1a])
+  assert.deepEqual([...a.t.written[1]], [...rasterJob(label(8, 112, 0), t18, 1, { isPrecut: false })]) // 앞은 자르지 않아 빈 조각이 따로 나오지 않는다
   const b = await run([reply()])
   await assert.rejects(b.p.cut(), code('uncut')); assert.deepEqual([b.p.hasHeld, b.t.written.length], [true, 2]) // 다시 보내지 않는다
   const c = await run([reply({ e2: 0x10 })])
