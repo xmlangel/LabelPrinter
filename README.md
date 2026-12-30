@@ -49,6 +49,8 @@ PT-P700은 USB로만 연결하는 프린터라 휴대폰에서 바로 인쇄할 
 
 맥에서 P-touch Editor로 글자를 치다가 방향키로 커서를 옮기면 프로그램이 자꾸 죽었습니다(macOS 27.3, P-touch Editor 5.3.25). 라벨 하나 뽑는데 몇 번씩 다시 켜다가 그냥 하나 만들었습니다.
 
+PT-P700은 구형 모델이라 블루투스와 와이파이 기능이 없습니다. USB로 연결한 컴퓨터에서만 인쇄할 수 있어 불편했고, 그 불편을 없애려고 휴대폰이나 다른 PC에서도 인쇄할 수 있게 만들었습니다.
+
 ## 출처와 라이선스
 
 [GPL-3.0](LICENSE). 앱의 출발점은 같은 라이선스인 [RolandWarburton/ptouch-print](https://github.com/RolandWarburton/ptouch-print)입니다. 클립아트, 테두리, 템플릿, 바코드에 쓴 오픈소스는 [출처와 라이선스](docs/CREDITS.md)에 있습니다.
