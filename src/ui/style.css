@@ -99,7 +99,9 @@ header { display: flex; align-items: center; gap: 8px }
 #dot.ok { background: var(--ok) } #dot.warn { background: var(--warn) } #dot.bad { background: var(--bad) }
 #stage { flex: none; min-height: 172px; max-height: 240px; margin-top: 12px; overflow: auto; display: flex; align-items: center }
 #label { flex: none; margin: auto; border: 1px solid var(--field) }
-#canvas { display: block }
+#label { display: flex }
+#canvas { display: block; flex: none }
+#tail { flex: none; display: grid; place-items: center; overflow: hidden; border-left: 2px dashed var(--warn); background: repeating-linear-gradient(135deg, #fdf0d9 0 6px, #f8dfb4 6px 12px); color: #6b4000; font-size: 12px; line-height: 16px; font-weight: 600; text-align: center; white-space: pre }
 #empty { margin: auto; color: var(--sub) }
 #view { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px }
 #view.off { visibility: hidden } /* 자리를 남겨 아래 목록이 밀리지 않게 한다 */
@@ -107,6 +109,9 @@ header { display: flex; align-items: center; gap: 8px }
 #view button[aria-pressed=true] { border-color: var(--accent); background: #dcebe9; box-shadow: var(--sink); color: var(--accent) }
 #zoomNow { min-width: 48px; text-align: center; color: var(--sub) }
 #info, #error { min-height: 20px; margin-top: 8px; color: var(--sub); text-align: center }
+#padNote { align-self: center; max-width: 100%; margin-top: 4px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: var(--round); background: #fdf0d9; color: #6b4000; text-align: center; word-break: keep-all }
+#padNote strong, #padNote span { display: block }
+#padNote span { font-size: 12px; line-height: 18px }
 #error { word-break: keep-all; min-height: 0; margin-top: 4px; color: var(--bad) }
 #error.note { border-color: var(--line); color: var(--sub) }
 #error:empty { display: none }
@@ -240,7 +245,8 @@ dialog p { word-break: keep-all }
   header { order: 2; padding: 12px 16px 0 }
   #queue { order: 3; margin-top: 8px } /* 프린터 상태와 미리보기 사이 */
   #stage { order: 3; position: sticky; top: 0; z-index: 2; min-height: 132px; margin: 8px 0 0; padding: 8px 16px; background: var(--bg) }
-  #view, #info { order: 4; margin-inline: 16px }
+  #view, #info, #padNote { order: 4; margin-inline: 16px }
+  #padNote { max-width: none }
   #view.off, #info:empty { display: none }
   #error { position: fixed; inset: auto 0 calc(73px + env(safe-area-inset-bottom)); z-index: 3; margin: 0; padding: 8px 16px; border-top: 1px solid var(--bad); background: var(--panel) } /* 어디까지 내려 보고 있어도 인쇄 버튼 위에 보인다 */
   #tplName { scroll-margin-top: 200px } /* 붙어 있는 미리보기에 가리지 않게 한다 */

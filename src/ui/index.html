@@ -40,9 +40,9 @@
 </aside>
 <main>
   <header><span id="dot"></span><span id="status" role="status">프린터 확인 중</span><button id="printerSet" class="local">프린터 설정</button><button id="web" hidden></button></header>
-  <div id="stage"><div id="label"><canvas id="canvas"></canvas></div><p id="empty" hidden></p></div>
+  <div id="stage"><div id="label"><canvas id="canvas"></canvas><span id="tail" aria-hidden="true" hidden></span></div><p id="empty" hidden></p></div>
   <div id="view" role="group" aria-label="미리보기 크기"><button id="fit">페이지 맞춤</button><button id="zoomOut" aria-label="작게">−</button><output id="zoomNow"></output><button id="zoomIn" aria-label="크게">+</button></div>
-  <p id="info"></p><p id="error" role="alert"></p>
+  <p id="info"></p><p id="padNote" hidden><strong></strong><span></span></p><p id="error" role="alert"></p>
   <div id="picks" role="tablist" data-for="text"><button role="tab" data-pick="clips">클립아트</button><button role="tab" data-pick="frames">테두리</button></div>
   <div id="clips" class="gallery" data-for="text">
     <div class="filters"><input id="clipSearch" type="search" placeholder="클립아트 이름이나 분류로 찾기"></div>

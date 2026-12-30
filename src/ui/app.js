@@ -71,7 +71,7 @@ function redraw() {
   $('tplSideOut').value = `${$('tplSide').value}mm`; $('tplSideBox').hidden = !$('ownMargin').checked
 const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   $('precutHint').textContent = $('precut').checked ? `${first}앞쪽 빈 테이프 약 ${LEAD_MM}mm를 먼저 잘라 냅니다.` : `빈 테이프 약 ${LEAD_MM}mm가 ${first || '라벨 '}앞에 붙어 나옵니다.`
-  let error = ''
+  let error = '', blank = 0 // 최소 길이를 채우려고 뒤에 붙는 빈 테이프(mm)
   try { label = makeLabel() } catch (e) { label = null; error = e.message }
   $('label').hidden = !label; $('view').classList.toggle('off', !label)
   $('empty').hidden = Boolean(label || error)
@@ -80,13 +80,17 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
     const t = tape(), isLoaded = status?.tapeMM === t.mm
     const paper = isLoaded && status.paper?.hex || '#ffffff', ink = isLoaded && status.ink?.hex || '#111111'
     paint($('canvas'), label, paper, ink)
+    if ($('precut').checked && isPadded(label.width)) blank = MIN_TAPE_MM - lengthMM(label.width)
+    const tail = (blank / 25.4) * DPI
     const lead = $('precut').checked ? 0 : (LEAD_MM / 25.4) * DPI
     const edge = Math.max(0, ((parseFloat(t.name) / 25.4) * DPI - t.dots) / 2) // 인쇄할 수 없는 위아래
     if (label.width > MAX_DOTS) error = tooLong(label.width).message
     const side = parseFloat(getComputedStyle($('stage')).paddingLeft)
-    const z = shownZoom = zoom ?? Math.min(FIT_MAX, ($('stage').clientWidth - side * 2 - 8) / (label.width + lead))
+    const z = shownZoom = zoom ?? Math.min(FIT_MAX, ($('stage').clientWidth - side * 2 - 8) / (label.width + lead + tail))
     $('canvas').style.width = `${label.width * z}px`
     $('label').style.background = paper
+    $('tail').style.width = `${tail * z}px`; $('tail').style.margin = `${-edge * z}px 0`
+    $('tail').textContent = tail * z >= 64 ? `빈 테이프\n${blank.toFixed(0)}mm` : ''
     $('label').style.padding = `${edge * z}px 0 ${edge * z}px ${lead * z}px`
     $('zoomNow').value = `${Math.round((z / FULL) * 100)}%`
     $('fit').setAttribute('aria-pressed', zoom === null)
@@ -95,8 +99,11 @@ const first = Number($('copies').value) > 1 ? '첫 장 ' : ''
   const missing = mode === 'template' && selected?.missing ? ` · 표시하지 못하는 그림 ${selected.missing}개` : ''
   const refit = mode === 'template' && selected && ownWidth(selected.item) !== tape().name ? ` · 원래 ${ownWidth(selected.item)}용을 ${tape().name}에 맞춤` : ''
   const tiny = label?.isTiny ? ' · 글자가 작아 읽기 어려울 수 있습니다' : ''
-  const padded = label && $('precut').checked && isPadded(label.width) ? ` · 프린터가 ${MIN_TAPE_MM}mm보다 짧게 자르지 못해, 남는 길이만큼 여백이 더 붙습니다` : ''
-  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${padded}${refit}${missing}${tiny}` : ''
+  const isShort = blank >= 0.5, side = Number($('margin').value) + Math.ceil(blank / 2)
+  $('tail').hidden = $('padNote').hidden = !isShort
+  $('padNote').children[0].textContent = `뒤에 빈 테이프 ${blank.toFixed(0)}mm가 더 붙어 ${MIN_TAPE_MM}mm로 나옵니다`
+  $('padNote').children[1].textContent = `프린터가 ${MIN_TAPE_MM}mm보다 짧게 자르지 못합니다.${mode === 'text' && side <= Number($('margin').max) ? ` 좌우 여백을 ${side}mm로 올리면 글자가 가운데에 옵니다.` : ''}`
+  $('info').textContent = label ? `${tape().name} 테이프 · 길이 ${(lengthMM(label.width) + ($('precut').checked ? 0 : LEAD_MM)).toFixed(0)}mm${refit}${missing}${tiny}` : ''
   $('error').textContent = error || message || printError
   $('error').className = !error && message && message === notice ? 'note' : ''
   updatePrint()
